@@ -151,8 +151,8 @@ public partial class RegisteredWindow : INotifyPropertyChanged
     /// Style changes only take effect on the window border after this.
     /// </summary>
     internal void ApplyFrameChange()
-        // SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
-        => _ = SetWindowPos(Window.Handle, 0, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
+        => _ = SetWindowPos(Window.Handle, 0, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010, SWP_FRAMECHANGED = 0x0020, SWP_NOSENDCHANGING = 0x0400;
     const WindowExStyles LayeredStyle = (WindowExStyles)0x00080000;
     volatile bool canBeTransparent;
     internal WindowExStyles HostingExStyles => canBeTransparent ? LayeredStyle : default;
@@ -201,11 +201,15 @@ public partial class RegisteredWindow : INotifyPropertyChanged
     }
     /// <summary>
     /// Makes a window invisible without hiding it, so it can start up as usual without being seen.
-    /// Waits until the window handles messages.
+    /// It is gone from the screen at once, but this only returns when the window handles messages.
     /// </summary>
-    /// <returns>False if the window manages its own transparency, or did not allow it.</returns>
+    /// <returns>False if the window manages its own transparency, or did not allow it. It is still off screen then.</returns>
     public static bool Conceal(Window window)
     {
+        // Without SWP_NOSENDCHANGING, Windows asks the app before it moves the window,
+        // and a game that is still loading can take seconds to answer.
+        var screen = GetVirtualScreen();
+        SetWindowPos(window.Handle, 0, screen.Right + OffScreenMargin, screen.Top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING);
         if ((window.ExStyle & LayeredStyle) != 0) return false;
         window.ExStyle |= LayeredStyle;
         return SetLayeredWindowAttributes(window.Handle, 0, 0, LWA_ALPHA);
@@ -217,6 +221,21 @@ public partial class RegisteredWindow : INotifyPropertyChanged
     {
         SetLayeredWindowAttributes(window.Handle, 0, 255, LWA_ALPHA);
         window.ExStyle &= ~LayeredStyle;
+        EnsureOnScreen(window);
+    }
+    const int OffScreenMargin = 200;
+    /// <summary>
+    /// Brings a window back that <see cref="Conceal"/> moved off screen.
+    /// </summary>
+    public static void EnsureOnScreen(Window window)
+    {
+        if (window.Bounds.IntersectsWith(GetVirtualScreen())) return;
+        SetWindowPos(window.Handle, 0, OffScreenMargin, OffScreenMargin, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    static System.Drawing.Rectangle GetVirtualScreen()
+    {
+        const int SM_XVIRTUALSCREEN = 76, SM_YVIRTUALSCREEN = 77, SM_CXVIRTUALSCREEN = 78, SM_CYVIRTUALSCREEN = 79;
+        return new(GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN), GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN));
     }
     /// <summary>
     /// Asks the window to close, like its close button does, and waits until it is gone.
@@ -316,6 +335,8 @@ public partial class RegisteredWindow : INotifyPropertyChanged
             windowToHost.Region = InitalStylingState.Region;
             windowToHost.Owner = InitalOwner;
             InitalStylingState.RestoreTo(windowToHost);
+            // It never got its place in a tab if it was still starting
+            EnsureOnScreen(windowToHost);
             windowToHost.IsVisible = true;
             Dispose();
         });
@@ -351,6 +372,9 @@ public partial class RegisteredWindow : INotifyPropertyChanged
     }
 
     const uint LWA_ALPHA = 2;
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    private static partial int GetSystemMetrics(int index);
+
     [System.Runtime.InteropServices.LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
     private static partial bool PostMessage(nint window, uint message, nint wParam, nint lParam);

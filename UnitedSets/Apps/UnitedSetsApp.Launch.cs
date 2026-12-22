@@ -41,7 +41,7 @@ partial class UnitedSetsApp
         try
         {
             using var colors = DesktopColorGuard.BeginLaunch();
-            using var finder = new LaunchedWindowFinder(cover: MainWindow.Win32Window);
+            using var finder = new LaunchedWindowFinder();
             using var process = CoveredLauncher.Start(
                 profile.Executable, profile.Arguments,
                 string.IsNullOrWhiteSpace(profile.WorkingDirectory)
@@ -73,6 +73,8 @@ partial class UnitedSetsApp
             {
                 if (found.Concealed)
                     RegisteredWindow.UndoConceal(window);
+                else
+                    RegisteredWindow.EnsureOnScreen(window);
                 return;
             }
             // Replaced in place, so the tab does not seem to close and open again

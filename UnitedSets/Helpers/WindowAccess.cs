@@ -16,9 +16,20 @@ static partial class WindowAccess
     /// </summary>
     public static void PlaceBehind(WindowEx window, WindowEx front)
     {
-        if (window.IsMinimized || CoveredLauncher.IsCovering) return;
+        if (window.IsMinimized) return;
         // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
         _ = SetWindowPos(window.Handle, front.Handle, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+    }
+
+    /// <summary>
+    /// Works without being the active app, unlike activating the window.
+    /// </summary>
+    public static void BringToFront(WindowEx window)
+    {
+        const nint HWND_TOPMOST = -1, HWND_NOTOPMOST = -2;
+        foreach (var layer in (ReadOnlySpan<nint>)[HWND_TOPMOST, HWND_NOTOPMOST])
+            // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+            _ = SetWindowPos(window.Handle, layer, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
     }
 
     const int ERROR_ACCESS_DENIED = 5;

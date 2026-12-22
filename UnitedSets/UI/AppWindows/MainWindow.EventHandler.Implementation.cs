@@ -96,7 +96,7 @@ public sealed partial class MainWindow
         if (tabCount > 0 && Settings.CloseTabBehavior.Value is Mvvm.Services.CloseTabBehaviors.CloseWindow)
         {
             // When closed from the taskbar, the hosted app is still in front and would cover the question
-            CoveredLauncher.BringToFront(Win32Window);
+            WindowAccess.BringToFront(Win32Window);
             Win32Window.SetAsForegroundWindow();
             new ConfirmFlyout(
                 tabCount == 1 ? "Close United Sets and the app inside it?" : $"Close United Sets and the {tabCount} apps inside it?",

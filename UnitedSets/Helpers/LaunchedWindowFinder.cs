@@ -23,30 +23,14 @@ sealed partial class LaunchedWindowFinder : IDisposable
     readonly HashSet<uint> existingProcesses = [.. EnumerateProcesses().Select(x => x.Id)];
     readonly TaskCompletionSource<uint> launched = new(TaskCreationOptions.RunContinuationsAsynchronously);
     readonly ConcurrentDictionary<nint, Task<bool>> concealed = [];
-    readonly WindowEx cover;
     uint hookThreadId;
     volatile bool disposed;
-    int staysInFront;
-    bool StopStayingInFront()
-    {
-        if (Interlocked.Exchange(ref staysInFront, 0) == 0) return false;
-        CoveredLauncher.Uncover(cover);
-        return true;
-    }
 
     /// <summary>
     /// Create this before starting the process, so no window is missed.
     /// </summary>
-    /// <param name="cover">Our window, which hides the new windows until they can be made invisible.</param>
-    public LaunchedWindowFinder(WindowEx cover)
+    public LaunchedWindowFinder()
     {
-        this.cover = cover;
-        // Already now, because Windows can refuse it once the new app has become the active one
-        if (WindowEx.ForegroundWindow == cover)
-        {
-            staysInFront = 1;
-            CoveredLauncher.Cover(cover);
-        }
         using var ready = new ManualResetEventSlim();
         new Thread(() => WatchNewWindows(ready)) { IsBackground = true, Name = "Launched Window Watcher" }.Start();
         ready.Wait();
@@ -91,7 +75,6 @@ sealed partial class LaunchedWindowFinder : IDisposable
     {
         if (disposed) return;
         disposed = true;
-        StopStayingInFront();
         launched.TrySetCanceled();
         const uint WM_QUIT = 0x0012;
         PostThreadMessage(hookThreadId, WM_QUIT, 0, 0);
@@ -100,8 +83,11 @@ sealed partial class LaunchedWindowFinder : IDisposable
                 x =>
                 {
                     var left = WindowEx.FromWindowHandle(window);
-                    if (!x.Result || !left.IsValid) return;
-                    RegisteredWindow.UndoConceal(left);
+                    if (!left.IsValid) return;
+                    if (x.Result)
+                        RegisteredWindow.UndoConceal(left);
+                    else
+                        RegisteredWindow.EnsureOnScreen(left);
                 },
                 TaskContinuationOptions.OnlyOnRanToCompletion
             );
@@ -109,7 +95,7 @@ sealed partial class LaunchedWindowFinder : IDisposable
 
     void WatchNewWindows(ManualResetEventSlim ready)
     {
-        const uint EVENT_SYSTEM_FOREGROUND = 0x0003, EVENT_OBJECT_CREATE = 0x8000, EVENT_OBJECT_SHOW = 0x8002;
+        const uint EVENT_OBJECT_CREATE = 0x8000, EVENT_OBJECT_SHOW = 0x8002;
         hookThreadId = GetCurrentThreadId();
         WinEventProc callback = (_, eventType, window, idObject, idChild, _, _) =>
         {
@@ -117,35 +103,30 @@ sealed partial class LaunchedWindowFinder : IDisposable
             _ = GetWindowThreadProcessId(window, out var processId);
             if (existingProcesses.Contains(processId) || concealed.ContainsKey(window) || !CanBeMainWindow(window)) return;
             // Many apps create helper windows that they never show
-            var looksLikeMainWindow = LooksLikeMainWindow(window);
-            if (eventType != EVENT_OBJECT_SHOW && !looksLikeMainWindow) return;
-            if (disposed || !WaitForLaunch(out var rootId) || !GetFamily(rootId, out _).Contains(processId)) return;
+            if (eventType != EVENT_OBJECT_SHOW && !LooksLikeMainWindow(window)) return;
+            if (!WaitForLaunch(out var rootId)) return;
+            // Quick for the usual case, because the window is visible within milliseconds
+            if (processId != rootId && !GetFamily(rootId, out _).Contains(processId)) return;
 
             // Waits until the app handles messages, so it gets its own thread. Several starting apps would
             // otherwise use up the thread pool, and everything else would wait for them.
-            var concealing = Task.Factory.StartNew(() => Conceal(window), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-            concealed[window] = concealing;
-            if (!looksLikeMainWindow) return;
-            // Right here, because it can be visible within milliseconds
-            CoveredLauncher.Cover(cover);
-            _ = UncoverAfterAsync(concealing);
-        };
-        WinEventProc foregroundCallback = (_, _, window, _, _, _, _) =>
-        {
-            _ = GetWindowThreadProcessId(window, out var processId);
-            // The user went to another app, which we must not cover
-            if (processId != Environment.ProcessId && existingProcesses.Contains(processId) && StopStayingInFront())
-                // Otherwise we would stay above it as the topmost of the normal windows
-                WindowAccess.PlaceBehind(cover, WindowEx.FromWindowHandle(window));
+            concealed[window] = Task.Factory.StartNew(() => Conceal(window), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         };
         var hook = SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_SHOW, 0, callback, 0, 0, 0);
-        var foregroundHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, 0, foregroundCallback, 0, 0, 0);
         ready.Set();
+        WarmUp();
         while (GetMessage(out _, 0, 0, 0) > 0) { }
         _ = UnhookWinEvent(hook);
-        _ = UnhookWinEvent(foregroundHook);
         GC.KeepAlive(callback);
-        GC.KeepAlive(foregroundCallback);
+    }
+
+    // Code is compiled when it runs first. That takes long enough to see the first window that is started,
+    // so run everything once without a window while the app is still loading.
+    static void WarmUp()
+    {
+        _ = CanBeMainWindow(0);
+        _ = LooksLikeMainWindow(0);
+        Task.Factory.StartNew(() => Conceal(0), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).Wait();
     }
 
     bool WaitForLaunch(out uint processId)
@@ -155,12 +136,6 @@ sealed partial class LaunchedWindowFinder : IDisposable
         if (Task.WaitAny([launched.Task], LaunchTimeout) != 0 || !launched.Task.IsCompletedSuccessfully) return false;
         processId = launched.Task.Result;
         return true;
-    }
-
-    async Task UncoverAfterAsync(Task concealing)
-    {
-        await Task.WhenAny(concealing, Task.Delay(ConcealTimeout));
-        CoveredLauncher.Uncover(cover);
     }
 
     static bool Conceal(nint window)
