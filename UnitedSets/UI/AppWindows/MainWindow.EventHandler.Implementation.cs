@@ -51,7 +51,7 @@ public sealed partial class MainWindow
     static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(10);
     private static async Task SafeClose(TabBase tab)
     {
-        if (tab is LaunchingTab)
+        if (tab is LaunchingTab or TerminalTab)
         {
             await tab.TryCloseAsync();
             return;
@@ -107,6 +107,7 @@ public sealed partial class MainWindow
         SaveWindowSize();
         ClosingFlyout.Hide();
         var tabs = UnitedSetsApp.Current.Tabs.ToArray();
+        await FadeOutAsync();
         switch (closeMode)
         {
             case UnitedSetsCloseMode.ReleaseWindow:

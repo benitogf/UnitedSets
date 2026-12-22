@@ -10,6 +10,12 @@ public class SavedSet
     public class Tab
     {
         public string AppName { get; set; } = "";
+        /// <summary>The id of its profile, if it is a terminal and not an app.</summary>
+        public string? Terminal { get; set; }
+        /// <summary>The folder that the terminal was in.</summary>
+        public string? Directory { get; set; }
+        /// <summary>The shell that was started inside the usual one, for example fish.</summary>
+        public string? Shell { get; set; }
         public string Executable { get; set; } = "";
         public string Arguments { get; set; } = "";
         public string WorkingDirectory { get; set; } = "";

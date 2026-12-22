@@ -21,6 +21,36 @@ static partial class WindowAccess
         _ = SetWindowPos(window.Handle, front.Handle, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0400);
     }
 
+    /// <summary>
+    /// Whether nothing the user can see is between the app and our window around it. Our own menus do not count.
+    /// </summary>
+    /// <param name="isOurs">Tells which windows are apps in other tabs. They are covered anyway.</param>
+    public static bool IsDirectlyBehind(WindowEx host, WindowEx app, Func<nint, bool> isOurs)
+    {
+        const uint GW_HWNDNEXT = 2;
+        var bounds = host.Bounds;
+        for (var below = GetWindow(app.Handle, GW_HWNDNEXT); below != 0; below = GetWindow(below, GW_HWNDNEXT))
+        {
+            if (below == host.Handle) return true;
+            var window = WindowEx.FromWindowHandle(below);
+            if (!window.IsVisible || isOurs(below) || IsCloaked(below) || !window.Bounds.IntersectsWith(bounds)) continue;
+            _ = GetWindowThreadProcessId(below, out var processId);
+            if (processId != Environment.ProcessId) return false;
+        }
+        return false;
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetWindowThreadProcessId(nint window, out int processId);
+
+    static bool IsCloaked(nint window)
+    {
+        const uint DWMWA_CLOAKED = 14;
+        return DwmGetWindowAttribute(window, DWMWA_CLOAKED, out var cloaked, sizeof(int)) == 0 && cloaked != 0;
+    }
+    [LibraryImport("dwmapi.dll")]
+    private static partial int DwmGetWindowAttribute(nint window, uint attribute, out int value, int size);
+
     public static bool IsBehind(WindowEx window, WindowEx front)
     {
         const uint GW_HWNDPREV = 3;

@@ -50,7 +50,7 @@
                                                 Grid.Column="1"
                                                 VerticalAlignment="Top"
                                                 Padding="0"
-                                                Margin="8, 0, 4, 0"
+                                                Margin="8, 0, 0, 0"
                                                 AllowDrop="{TemplateBinding AllowDropTabs}"
                                                 CanDragItems="{TemplateBinding CanDragTabs}"
                                                 CanReorderItems="{TemplateBinding CanReorderTabs}"
@@ -92,7 +92,6 @@
                                     VerticalAlignment="Center"
                                                 x:Name="RightContentPresenter"
                                                 Grid.Column="3"
-                                                Margin="0,0,20,0"
                                                 HorizontalAlignment="Stretch"
                                                 Content="{TemplateBinding TabStripFooter}"
                                                 ContentTemplate="{TemplateBinding TabStripFooterTemplate}" />
@@ -265,7 +264,7 @@
                 <ControlTemplate TargetType="TabViewItem">
                     <Grid
                                         x:Name="LayoutRoot"
-                                        Height="34"
+                                        Height="32"
                                         Background="Transparent"
                                         Padding="{TemplateBinding Padding}">
                         <!--  This item will cover the separator on its left side.  -->
@@ -283,29 +282,19 @@
                                             x:Name="TabSeparator"
                                             Grid.Column="1"
                                             Width="1"
-                                            Height="16"
+                                            Margin="0,8,0,8"
                                             HorizontalAlignment="Right"
-                                            VerticalAlignment="Center"
                                             Background="{ThemeResource TabSeparatorBrush}" />
 
-                        <!-- One layer for each look, so changing between them is only a fade -->
-                        <Border x:Name="TintLayer" Grid.Column="1" Margin="1,0,2,3" CornerRadius="6" Opacity="0.45" Background="{TemplateBinding Background}" />
-                        <Border x:Name="HoverLayer" Grid.Column="1" Margin="1,0,2,3" CornerRadius="6" Opacity="0" Background="{ThemeResource TabHoverBrush}" />
-                        <!-- Covers the separator of the tab before it -->
-                        <Grid x:Name="SelectedLayer" Grid.Column="1" Margin="-1,0,0,0" Opacity="0">
-                            <Border CornerRadius="8,8,0,0" Background="{ThemeResource TabSelectedBrush}" />
-                            <Path Data="M8,0 A8,8 0 0 1 0,8 L8,8 Z" Width="8" Height="8" Margin="-8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Bottom" Fill="{ThemeResource TabSelectedBrush}" />
-                            <Path Data="M0,0 A8,8 0 0 0 8,8 L0,8 Z" Width="8" Height="8" Margin="0,0,-8,0" HorizontalAlignment="Right" VerticalAlignment="Bottom" Fill="{ThemeResource TabSelectedBrush}" />
-                            <Border CornerRadius="8,8,0,0" Background="{TemplateBinding Background}" />
-                            <Path Data="M8,0 A8,8 0 0 1 0,8 L8,8 Z" Width="8" Height="8" Margin="-8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Bottom" Fill="{TemplateBinding Background}" />
-                            <Path Data="M0,0 A8,8 0 0 0 8,8 L0,8 Z" Width="8" Height="8" Margin="0,0,-8,0" HorizontalAlignment="Right" VerticalAlignment="Bottom" Fill="{TemplateBinding Background}" />
-                        </Grid>
+                        <!-- The shape is always the same. Only how much of its color shows depends on the state. -->
+                        <!-- BorderBrush is the color of the content, Background the one that was chosen for the tab. -->
+                        <Border x:Name="ContentLayer" Grid.Column="1" CornerRadius="8,8,0,0" Opacity="0" Background="{TemplateBinding BorderBrush}" />
+                        <Border x:Name="TintLayer" Grid.Column="1" CornerRadius="8,8,0,0" Opacity="0.3" Background="{TemplateBinding Background}" />
 
                         <Grid
                                             x:Name="TabContainer"
                                             Grid.Column="1"
                                             Padding="{ThemeResource TabViewItemHeaderPadding}"
-                                            Opacity="0.7"
                                             Control.IsTemplateFocusTarget="True"
                                             CornerRadius="4"
                                             FocusVisualMargin="{TemplateBinding FocusVisualMargin}">
@@ -346,8 +335,8 @@
                             <Button
                                                 x:Name="CloseButton"
                                                 Grid.Column="2"
-                                                Width="{ThemeResource TabViewItemHeaderCloseButtonSize}"
-                                                Height="{ThemeResource TabViewItemHeaderCloseButtonSize}"
+                                                Width="32"
+                                                Height="24"
                                                 Margin="{ThemeResource TabViewItemHeaderCloseMargin}"
                                                 Background="{ThemeResource TabViewItemHeaderCloseButtonBackground}"
                                                 FontSize="{ThemeResource TabViewItemHeaderCloseFontSize}"
@@ -356,75 +345,51 @@
                                                 IsTabStop="False"
                                                 IsTextScaleFactorEnabled="False"
                                                 Style="{StaticResource TabViewCloseButtonStyle}" >
-                                <Button.Content>
-                                    <icons:FluentSymbolIcon x:Name="CloseButtonIcon" Symbol="Dismiss12Filled">
-                                        <icons:FluentSymbolIcon.Foreground>
-                                            <SolidColorBrush x:Name="CloseButtonIconBrush" Color="{ThemeResource TextFillColorPrimary}" />
-                                        </icons:FluentSymbolIcon.Foreground>
-                                    </icons:FluentSymbolIcon>
-                                </Button.Content>
+                                <FontIcon Glyph="&#xE711;" FontSize="12" />
                             </Button>
                         </Grid>
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal">
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="0.45" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="SelectedLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="TabContainer" Storyboard.TargetProperty="Opacity" To="0.7" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="CloseButton" Storyboard.TargetProperty="Opacity" To="0.6" Duration="0:0:0.15"/>
+                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1"/>
+                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="0.3" Duration="0:0:0.1"/>
+                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.1"/>
                                     </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="PointerOver">
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="0.75" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="SelectedLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="TabContainer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="CloseButton" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
+                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="0.6" Duration="0:0:0.1"/>
+                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="0.6" Duration="0:0:0.1"/>
+                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1"/>
                                     </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="0.9" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="0.6" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="SelectedLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="TabContainer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="CloseButton" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
+                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="0.8" Duration="0:0:0.1"/>
+                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="0.8" Duration="0:0:0.1"/>
+                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1"/>
                                     </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="Selected">
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="SelectedLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="TabContainer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="CloseButton" Storyboard.TargetProperty="Opacity" To="0.8" Duration="0:0:0.15"/>
+                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.1"/>
+                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.1"/>
+                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1"/>
                                     </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="PointerOverSelected">
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="SelectedLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="TabContainer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="CloseButton" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
+                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.1"/>
+                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.1"/>
+                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1"/>
                                     </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="PressedSelected">
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="SelectedLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="TabContainer" Storyboard.TargetProperty="Opacity" To="0.85" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/>
-                                        <DoubleAnimation Storyboard.TargetName="CloseButton" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
+                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.1"/>
+                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.1"/>
+                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1"/>
                                     </Storyboard>
                                 </VisualState>
                             </VisualStateGroup>
@@ -604,6 +569,8 @@
         <Setter Property="Padding" Value="0" />
         <Setter Property="HorizontalAlignment" Value="Left" />
         <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
         <Setter Property="FontWeight" Value="Normal" />
         <Setter Property="FontSize" Value="{ThemeResource ControlContentThemeFontSize}" />

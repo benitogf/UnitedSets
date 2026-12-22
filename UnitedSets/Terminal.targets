@@ -1,0 +1,30 @@
+<Project>
+    <!--
+        The terminal engine is not published as a package, so it is taken from Microsoft's release of Windows Terminal
+        (MIT license). The version and hash are fixed: what is built stays the same, and TerminalEngine.cs has to match it.
+        To update, change both values and compare HwndTerminal.hpp of the new version with TerminalEngine.cs.
+    -->
+    <PropertyGroup Condition="'$(Platform)' == 'x64'">
+        <WindowsTerminalVersion>1.25.3551.0</WindowsTerminalVersion>
+        <WindowsTerminalHash>46EC9CE3B2A5AB413BD16136302B8213FD56A2EA7D5F94A9F6A3866FF31EDE52</WindowsTerminalHash>
+        <WindowsTerminalCache>$(MSBuildThisFileDirectory)obj\WindowsTerminal\$(WindowsTerminalVersion)\</WindowsTerminalCache>
+        <WindowsTerminalZip>$(WindowsTerminalCache)release.zip</WindowsTerminalZip>
+        <WindowsTerminalFiles>$(WindowsTerminalCache)files\terminal-$(WindowsTerminalVersion)\</WindowsTerminalFiles>
+    </PropertyGroup>
+
+    <Target Name="DownloadWindowsTerminal" Condition="'$(WindowsTerminalVersion)' != '' and !Exists('$(WindowsTerminalFiles)Microsoft.Terminal.Control.dll')">
+        <DownloadFile SourceUrl="https://github.com/microsoft/terminal/releases/download/v$(WindowsTerminalVersion)/Microsoft.WindowsTerminal_$(WindowsTerminalVersion)_x64.zip" DestinationFolder="$(WindowsTerminalCache)" DestinationFileName="release.zip" Retries="2" />
+        <VerifyFileHash File="$(WindowsTerminalZip)" Hash="$(WindowsTerminalHash)" />
+        <Unzip SourceFiles="$(WindowsTerminalZip)" DestinationFolder="$(WindowsTerminalCache)files" />
+    </Target>
+
+    <Target Name="CopyWindowsTerminal" AfterTargets="CopyFilesToOutputDirectory" DependsOnTargets="DownloadWindowsTerminal" Condition="'$(WindowsTerminalVersion)' != ''">
+        <ItemGroup>
+            <WindowsTerminalFile Include="$(WindowsTerminalFiles)Microsoft.Terminal.Control.dll;$(WindowsTerminalFiles)CascadiaMono.ttf;$(WindowsTerminalFiles)CascadiaMonoItalic.ttf;$(WindowsTerminalFiles)defaults.json" />
+            <WindowsTerminalFile Include="$(PkgMicrosoft_Windows_Console_ConPTY)\runtimes\win-x64\native\conpty.dll;$(PkgMicrosoft_Windows_Console_ConPTY)\build\native\runtimes\x64\OpenConsole.exe" />
+            <WindowsTerminalIcon Include="$(WindowsTerminalFiles)ProfileIcons\*.scale-200.png" />
+        </ItemGroup>
+        <Copy SourceFiles="@(WindowsTerminalFile)" DestinationFolder="$(OutDir)Terminal" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="@(WindowsTerminalIcon)" DestinationFolder="$(OutDir)Terminal\ProfileIcons" SkipUnchangedFiles="true" />
+    </Target>
+</Project>

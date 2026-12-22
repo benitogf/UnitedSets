@@ -21,6 +21,11 @@ partial class TabBase
                 _ = CancelStartAsync();
                 return;
             }
+            if (this is TerminalTab)
+            {
+                _ = TryCloseAsync();
+                return;
+            }
             // The tab goes away once the app has closed, which it may refuse, for example to ask about unsaved work
             new ConfirmFlyout($"Close {Title}?", "Close", () => _ = TryCloseAsync()).ShowAt(sender);
             return;

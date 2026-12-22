@@ -206,6 +206,15 @@ public partial class UnitedSetsAppSettings
                 RequiresRestart = true,
                 UserInterfaceVisibility = Visibility.Collapsed
             },
+            WindowPosition = new(
+                () => Configuration.Design!.WindowPosition,
+                x => Configuration.Design!.WindowPosition = x
+            )
+            {
+                Title = "Window Position",
+                RequiresRestart = true,
+                UserInterfaceVisibility = Visibility.Collapsed
+            },
             StartMaximized = new(
                 () => Configuration.Design!.WindowMaximized ?? false,
                 x => Configuration.Design!.WindowMaximized = x
@@ -244,6 +253,7 @@ public partial class UnitedSetsAppSettings
     public CornerRadiusSetting CornerRadius { get; }
     public TempLinkSetting<Thickness> MainMargin { get; }
     public TempLinkSetting<SizeInt?> InitialWindowSize { get; }
+    public TempLinkSetting<PointInt?> WindowPosition { get; }
     public OnOffSetting StartMaximized { get; }
     public SelectSetting<ElementTheme> Theme { get; }
 
@@ -327,10 +337,10 @@ static class BackdropHelper
             _ => Application.Current.RequestedTheme is ApplicationTheme.Dark
         };
         if (!isDark) return;
-        // The default is so gray that hardly anything shows through
-        controller.TintColor = Color.FromArgb(255, 38, 38, 38);
-        controller.TintOpacity = 0.3f;
-        controller.LuminosityOpacity = 0.6f;
+        // The tab row of Windows Terminal
+        controller.TintColor = Color.FromArgb(255, 0x2E, 0x2E, 0x2E);
+        controller.TintOpacity = 0.5f;
+        controller.LuminosityOpacity = 0.75f;
     }
 }
 

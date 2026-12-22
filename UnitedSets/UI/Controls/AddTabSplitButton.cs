@@ -2,6 +2,7 @@
 using UnitedSets.Apps;
 using UnitedSets.Configurations;
 using UnitedSets.Helpers;
+using UnitedSets.Terminals;
 
 namespace UnitedSets.UI.Controls;
 
@@ -10,13 +11,13 @@ namespace UnitedSets.UI.Controls;
     <root @SizeChanged+=`UpdateShouldUseSplitButtion()` @Loaded+=`UpdateShouldUseSplitButtion()`>
         if (`ShouldUseSplitButton`)
             <SplitButton
-                Padding=5 Height=30
+                Padding=0 Height=24
                 StretchH
                 HorizontalContentAlignment=Center VerticalContentAlignment=Center
                 @Click+=`OnAddTabClick()`
                 Flyout=`menu`
             >
-                <FluentSymbolIcon Symbol=Add20 Margin=`new(-2,-2,0,0)` />
+                <FontIcon Glyph=`"\uE710"` FontSize=12 />
             </SplitButton>
         else
             smallBtn = <Button
@@ -38,9 +39,10 @@ partial class AddTabSplitButton : Grid
 
     public AddTabSplitButton()
     {
-        // Quiet until the pointer is over it
-        foreach (var key in (string[])["SplitButtonBackground", "SplitButtonBorderBrush", "SplitButtonBorderBrushDivider"])
-            Resources[key] = new SolidColorBrush(Colors.Transparent);
+        // The measures of Windows Terminal
+        Resources["SplitButtonBackground"] = Application.Current.Resources["AddTabBrush"];
+        Resources["SplitButtonBorderBrush"] = Resources["SplitButtonBorderBrushPointerOver"] = Resources["SplitButtonBorderBrushPressed"] = new SolidColorBrush(Colors.Transparent);
+        Resources["SplitButtonPrimaryButtonSize"] = Resources["SplitButtonSecondaryButtonSize"] = 31d;
         menu.Opening += (_, _) => UpdateMenu();
         // An empty flyout does not open
         UpdateMenu();
@@ -48,12 +50,12 @@ partial class AddTabSplitButton : Grid
     }
     void UpdateShouldUseSplitButtion()
     {
-        ShouldUseSplitButton = ActualWidth >= 70;
+        ShouldUseSplitButton = ActualWidth >= 50;
     }
     void OnSimplifiedAddTabClick()
     {
-        if (UnitedSetsApp.Current.DefaultLaunchProfile is { } profile)
-            UnitedSetsApp.Current.LaunchAsTab(profile);
+        if (UnitedSetsApp.Current.HasDefaultTab)
+            UnitedSetsApp.Current.OpenDefaultTab();
         else
             menu.ShowAt(smallBtn);
     }
@@ -72,7 +74,15 @@ partial class AddTabSplitButton : Grid
         }
         if (profiles.Count > 0)
             menu.Items.Add(new MenuFlyoutSeparator());
-        AddItem("Add window...", "\uE710", app.OpenAddTabDialog, isDefault: defaultProfile is null);
+        var terminals = TerminalProfiles.GetAll();
+        foreach (var terminal in terminals)
+        {
+            var item = AddItem(terminal.Name, "", () => app.OpenTerminal(terminal), isDefault: terminal == app.DefaultTerminal);
+            SetAppIcon(item, terminal.Icon);
+        }
+        if (terminals.Count > 0)
+            menu.Items.Add(new MenuFlyoutSeparator());
+        AddItem("Add window...", "\uE710", app.OpenAddTabDialog, isDefault: !app.HasDefaultTab);
         menu.Items.Add(new MenuFlyoutSeparator());
 
         var openSet = new MenuFlyoutSubItem { Text = "Open set", Icon = new FontIcon { Glyph = "\uE838" } };

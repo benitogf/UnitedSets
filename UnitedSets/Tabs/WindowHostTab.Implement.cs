@@ -7,7 +7,8 @@ partial class WindowHostTab
 {
     public override IEnumerable<WindowEx> Windows => Enumerable.Repeat(Window, 1);
     public override IEnumerable<WindowHoster.RegisteredWindow> HostedWindows => [RegisteredWindow];
-    public override string DefaultTitle => Window.TitleText;
+    // The name the user knows it by. The title of a window can change at any time.
+    public override string DefaultTitle => LaunchedApp?.Name ?? Window.TitleText;
 
     [Property(
         OverrideKeyword = true,

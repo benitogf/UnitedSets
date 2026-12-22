@@ -26,6 +26,9 @@ partial class TabBase
     // The colors need white text
     public ElementTheme TabTheme => color is null ? ElementTheme.Default : ElementTheme.Dark;
 
+    /// <summary>The color that the tab shares with its content while it is selected.</summary>
+    public Brush ContentBrush { get; protected init; } = (Brush)Application.Current.Resources["TabContentBrush"];
+
     string? customIcon;
     BitmapImage? customImage;
     public string? CustomIcon
@@ -49,8 +52,10 @@ partial class TabBase
         IconGlyph = TabIcon.GetGlyph(icon);
         InvokePropertyChanged(nameof(IconGlyph));
         InvokePropertyChanged(nameof(DisplayIcon));
+        InvokePropertyChanged(nameof(IsIconImage));
     }
     public string IconGlyph { get; private set; } = "";
+    public Visibility IsIconImage => IconGlyph.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
     public BitmapImage? DisplayIcon => IconGlyph.Length > 0 ? null : customImage ?? Icon;
 
     public TabAppearance Appearance

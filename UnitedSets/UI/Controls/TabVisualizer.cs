@@ -61,6 +61,7 @@ public partial class TabVisualizer : TemplateControl<Grid>
             }),
             WindowHostTab wt => (UIElement)new WindowHost { AssociatedWindow = wt.RegisteredWindow },
             LaunchingTab => new Grid(),
+            TerminalTab terminal => terminal.View,
             _ => throw new System.InvalidCastException("Unknown tab type")
         };
 
@@ -77,7 +78,7 @@ public partial class TabVisualizer : TemplateControl<Grid>
             DispatcherQueue.TryEnqueue(() =>
             {
                 // Apps that open in the background need their place too, or they stay on the desktop
-                foreach (var tab in e.NewItems.OfType<WindowHostTab>())
+                foreach (var tab in e.NewItems.OfType<TabBase>().Where(x => x is WindowHostTab or TerminalTab))
                     if (tab != Tab && UnitedSetsApp.Current.Tabs.Contains(tab))
                         PrepareInBackground(tab);
             });
@@ -92,10 +93,11 @@ public partial class TabVisualizer : TemplateControl<Grid>
         }
     }
 
-    void PrepareInBackground(WindowHostTab tab)
+    void PrepareInBackground(TabBase tab)
     {
         if (rootElement is null || _cachedVisuals.ContainsKey(tab)) return;
-        PlaceBehindHost(tab);
+        if (tab is WindowHostTab hosted)
+            PlaceBehindHost(hosted);
         var visual = GetOrCreateVisual(tab);
         visual.Opacity = 0;
         visual.IsHitTestVisible = false;
@@ -107,7 +109,9 @@ public partial class TabVisualizer : TemplateControl<Grid>
     // The taskbar only knows our window, but the user wants to go on in the app
     async void OnWindowActivated(object sender, WindowActivatedEventArgs args)
     {
-        if (args.WindowActivationState is not WindowActivationState.CodeActivated) return;
+        if (args.WindowActivationState is WindowActivationState.Deactivated) return;
+        // The user clicked on something in our own window
+        if (args.WindowActivationState is WindowActivationState.PointerActivated && Tab is not TerminalTab) return;
         // A question may be about to be shown
         await Task.Delay(100);
         if (XamlRoot is null || VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot).Count > 0 || HostDrag.IsActive) return;
@@ -157,6 +161,19 @@ public partial class TabVisualizer : TemplateControl<Grid>
             var isSelected = child == toShow || child == shownLoadingView;
             child.Opacity = isSelected ? 1 : 0;
             child.IsHitTestVisible = isSelected;
+            if (child is TerminalView terminal)
+                terminal.IsShown = child == toShow;
+        }
+    }
+
+    async void FocusTerminalAsync()
+    {
+        // A click on a tab gives it the focus after it was selected
+        foreach (var delay in (int[])[0, 60, 150])
+        {
+            await Task.Delay(delay);
+            if (Tab is TerminalTab && XamlRoot is not null && VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot).Count == 0)
+                FocusHostedWindow();
         }
     }
 
@@ -172,6 +189,11 @@ public partial class TabVisualizer : TemplateControl<Grid>
     // only once per second and do not adapt to their new size, so give it back.
     void FocusHostedWindow()
     {
+        if (Tab is TerminalTab terminal)
+        {
+            if (GetForegroundWindow() == HostHandle) terminal.View.FocusTerminal();
+            return;
+        }
         if (Tab is WindowHostTab { RegisteredWindow.UsesOwnerHosting: false } tab &&
             HostHandle != 0 && GetForegroundWindow() == HostHandle)
             ActivateWindows(tab);
@@ -329,5 +351,14 @@ public partial class TabVisualizer : TemplateControl<Grid>
             ClearThumbnail();
         // Also while it is starting off screen, because games without focus take seconds for every step
         ActivateWindows(newValue);
+        if (newValue is TerminalTab)
+        {
+            ClearThumbnail();
+            // An app from another tab would stay in front of our window
+            var foreground = GetForegroundWindow();
+            if (UnitedSetsApp.Current.Tabs.Any(x => x.Windows.Any(y => y.Handle == foreground)))
+                UnitedSetsApp.Current.ReturnFocusToSelectedTab();
+            FocusTerminalAsync();
+        }
     }
 }

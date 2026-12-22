@@ -36,20 +36,57 @@ public partial class WindowHostTab : TabBase
         {
             if (loadingView is not null) return;
             // Busy games take the focus long after we gave it to them. The user can be in another tab by then.
-            if (Environment.TickCount64 - activatedByHostAt < 2000 && UnitedSetsApp.Current.SelectedTab is WindowHostTab selected && selected != this)
+            if (Environment.TickCount64 - activatedByHostAt < 2000 && UnitedSetsApp.Current.SelectedTab is (WindowHostTab or TerminalTab) and { } selected && selected != this)
             {
-                HostLog.Write("tab", $"hwnd=0x{Window.Handle:X} became the active window too late, going back to hwnd=0x{selected.Window.Handle:X}");
-                selected.NoteActivatedByHost();
-                WindowAccess.TakeFocusFor(selected.Window);
+                HostLog.Write("tab", $"hwnd=0x{Window.Handle:X} became the active window too late, going back to {selected.GetType().Name}");
+                UnitedSetsApp.Current.ReturnFocusToSelectedTab();
                 return;
             }
-            // Activating the app only brings its own window to the front, not ours around it
-            WindowAccess.PlaceBehind(UnitedSetsApp.Current.MainWindow.Win32Window, Window);
+            _ = KeepHostBehindAsync();
             if (UnitedSetsApp.Current.SelectedTab == this) return;
             HostLog.Write("tab", $"hwnd=0x{Window.Handle:X} became the active window, selecting its tab");
             UnitedSetsApp.Current.SelectedTab = this;
         });
     }
+
+    bool isKeepingHostBehind, failedToPlaceHost;
+    // Activating the app only brings its own window to the front, not ours around it. We hear about that before
+    // it happens: games come to the front when they handle the message, which can take a second. So placing our
+    // window once is not enough, because the game would still be further back.
+    async Task KeepHostBehindAsync()
+    {
+        if (isKeepingHostBehind) return;
+        isKeepingHostBehind = true;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (clock.ElapsedMilliseconds < 4000 && WindowEx.ForegroundWindow == Window)
+        {
+            EnsureHostIsBehind();
+            await Task.Delay(clock.ElapsedMilliseconds < 1500 ? 16 : 100);
+        }
+        isKeepingHostBehind = false;
+    }
+    void EnsureHostIsBehind()
+    {
+        var host = UnitedSetsApp.Current.MainWindow.Win32Window;
+        if (loadingView is not null || HostDrag.IsActive || host.IsMinimized || !host.IsVisible) return;
+        if (WindowAccess.IsDirectlyBehind(host, Window, IsInAnotherTab)) return;
+        WindowAccess.PlaceBehind(host, Window);
+        var corrected = WindowAccess.IsDirectlyBehind(host, Window, IsInAnotherTab);
+        if (corrected || !failedToPlaceHost)
+            HostLog.Write("tab", $"hwnd=0x{Window.Handle:X} came to the front without our window, corrected={corrected}");
+        failedToPlaceHost = !corrected;
+    }
+    /// <summary>For what does not raise an event, or was too late to be noticed.</summary>
+    void CheckForeground()
+    {
+        if (WindowEx.ForegroundWindow != Window) return;
+        if (UnitedSetsApp.Current.SelectedTab == this)
+            EnsureHostIsBehind();
+        else if (Environment.TickCount64 - activatedByHostAt > 2000 &&
+            (UnitedSetsApp.Current.SelectedTab is not WindowHostTab selected || Environment.TickCount64 - selected.activatedByHostAt > 2000))
+            AttemptToSelectTab();
+    }
+    bool IsInAnotherTab(nint window) => UnitedSetsApp.Current.Tabs.Any(x => x != this && x.Windows.Any(y => y.Handle == window));
 
     public override Task CancelStartAsync()
     {

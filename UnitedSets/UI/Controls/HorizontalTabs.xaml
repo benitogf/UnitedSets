@@ -30,6 +30,7 @@
             <TabViewItem
             x:Name="TabViewItem"
             Background="{x:Bind ColorBrush, Mode=OneWay}"
+            BorderBrush="{x:Bind ContentBrush}"
             RequestedTheme="{x:Bind TabTheme, Mode=OneWay}"
             Style="{ThemeResource UndockedTabViewItemStyle}"
             CloseRequested="{x:Bind TabCloseRequestedEv}"
@@ -43,11 +44,15 @@
             guics:DragRegion.Clickable="True"
         >
                 <TabViewItem.Header>
-                    <StackPanel Orientation="Horizontal">
-                        <Image Source="{x:Bind DisplayIcon, Mode=OneWay}" MaxWidth="16" MaxHeight="16"/>
-                        <FontIcon Glyph="{x:Bind IconGlyph, Mode=OneWay}" FontSize="14"/>
-                        <TextBlock Margin="7, 0, 5, 0" Text="{x:Bind Title, Mode=OneWay}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="190"/>
-                    </StackPanel>
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition/>
+                        </Grid.ColumnDefinitions>
+                        <Image Source="{x:Bind DisplayIcon, Mode=OneWay}" Width="16" Height="16" Visibility="{x:Bind IsIconImage, Mode=OneWay}"/>
+                        <FontIcon Glyph="{x:Bind IconGlyph, Mode=OneWay}" FontSize="16"/>
+                        <TextBlock Grid.Column="1" Text="{x:Bind Title, Mode=OneWay}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    </Grid>
                 </TabViewItem.Header>
             </TabViewItem>
         </DataTemplate>

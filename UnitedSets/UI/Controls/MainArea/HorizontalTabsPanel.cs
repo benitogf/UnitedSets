@@ -26,7 +26,7 @@ namespace UnitedSets.UI.Controls.MainArea;
                     @SelectionChanged+=`TabSelectionChanged?.Invoke()`
                     TabStripFooter=<AddTabSplitButton
                         Canvas.ZIndex=8
-                        Margin=`new(0,0,20,0)`
+                        Margin=`new(6,0,0,0)`
                         Left
                         TitleBarInteractable
                     />

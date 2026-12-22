@@ -31,6 +31,7 @@ partial class MainWindow : NativeHelperWindow
 
         SetupEvent();
         SetupUIThreadLoopTimer(out timer);
+        HideUntilDrawn();
 
         // Implementation
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -38,7 +39,7 @@ partial class MainWindow : NativeHelperWindow
         {
             Title = "UnitedSets";
             ExtendsContentIntoTitleBar = true;
-            AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
+            AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
             // The corners of hosted windows are square and would stick out of round ones
             const int doNotRound = 1;
             Win32Window.DwmAttribute.Set((DwmWindowAttribute)33, doNotRound);

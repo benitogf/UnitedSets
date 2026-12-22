@@ -1,6 +1,7 @@
 using UnitedSets.Configurations;
 using UnitedSets.Helpers;
 using UnitedSets.Tabs;
+using UnitedSets.Terminals;
 using WindowHoster;
 
 namespace UnitedSets;
@@ -25,12 +26,26 @@ partial class UnitedSetsApp
             Configuration.SaveCurSettingsAsDefault();
     }
 
+    /// <summary>The terminal that the add tab button opens, if it is not an app.</summary>
+    internal TerminalProfile? DefaultTerminal
+        => DefaultLaunchProfile is null ? TerminalProfiles.Find(Configuration.MainConfiguration.DefaultLaunchProfileId) : null;
+    public bool HasDefaultTab => DefaultLaunchProfile is not null || DefaultTerminal is not null;
+
     public void OpenDefaultTab()
     {
         if (DefaultLaunchProfile is { } profile)
             LaunchAsTab(profile);
+        else if (DefaultTerminal is { } terminal)
+            OpenTerminal(terminal);
         else
             OpenAddTabDialog();
+    }
+
+    internal void OpenTerminal(TerminalProfile profile, string? directory = null, TabAppearance? appearance = null, string? shell = null)
+    {
+        var tab = new TerminalTab(profile, directory, appearance, shell);
+        Tabs.Add(tab);
+        SelectedTab = tab;
     }
 
     public void LaunchAsTab(LaunchProfile profile)
@@ -107,13 +122,30 @@ partial class UnitedSetsApp
     {
         while (Tabs.FirstOrDefault(x => x.LoadingView == launching.LoadingView) is { } starting)
         {
-            if (SelectedTab != starting && SelectedTab is WindowHostTab { LoadingView: null } current &&
+            if (SelectedTab != starting && SelectedTab is WindowHostTab { LoadingView: null } or TerminalTab &&
                 WindowEx.ForegroundWindow is var foreground && foreground.IsValid && foreground.OwnerProcess.Id == processId)
             {
-                var givenBack = WindowAccess.TakeFocusFor(current.Window);
+                var givenBack = ReturnFocusToSelectedTab();
                 HostLog.Write("tab", $"pid={processId} took the focus while starting, given back={givenBack}");
             }
             await Task.Delay(100);
+        }
+    }
+
+    /// <summary>For when an app took the focus that was not asked to.</summary>
+    public bool ReturnFocusToSelectedTab()
+    {
+        switch (SelectedTab)
+        {
+            case WindowHostTab hosted:
+                hosted.NoteActivatedByHost();
+                return WindowAccess.TakeFocusFor(hosted.Window);
+            case TerminalTab terminal:
+                var succeeded = WindowAccess.TakeFocusFor(MainWindow.Win32Window);
+                terminal.View.FocusTerminal();
+                return succeeded;
+            default:
+                return false;
         }
     }
 

@@ -46,6 +46,8 @@ public partial class SavedWindowDesign : CloneableBase, INotifyPropertyChanged
     public string? PrimaryBackgroundNonTranslucent { get; set; }
 
     public SizeInt? WindowSize { get; set; }
+    /// <summary>In pixels of the whole desktop, because displays can have different scales.</summary>
+    public PointInt? WindowPosition { get; set; }
     public bool? WindowMaximized { get; set; }
     public bool? UseTranslucentWindow { get; set; }
     public string? BorderColor { get; set; }

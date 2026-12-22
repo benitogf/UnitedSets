@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Microsoft.Windows.Storage.Pickers;
 using UnitedSets.Configurations;
+using UnitedSets.Terminals;
 
 namespace UnitedSets.UI.Controls;
 
@@ -9,7 +10,9 @@ public sealed partial class LaunchProfilesEditor : UserControl
 {
     readonly ObservableCollection<LaunchProfile> Profiles = [.. UnitedSetsApp.Current.LaunchProfiles];
     readonly DispatcherQueueTimer saveTimer;
-    string? defaultProfileId = UnitedSetsApp.Current.DefaultLaunchProfile?.Id;
+    readonly IReadOnlyList<TerminalProfile> terminals = TerminalProfiles.GetAll();
+    string? defaultProfileId = UnitedSetsApp.Current.DefaultLaunchProfile?.Id ?? UnitedSetsApp.Current.DefaultTerminal?.Id;
+    List<(string? Id, string Name)> choices = [];
     bool updatingChoices;
 
     public LaunchProfilesEditor()
@@ -25,9 +28,9 @@ public sealed partial class LaunchProfilesEditor : UserControl
     void UpdateChoices()
     {
         updatingChoices = true;
-        DefaultChoice.ItemsSource = Profiles.Select(x => x.Name).Prepend("Add Window").ToArray();
-        // Not found is -1, which lands on "Add Window"
-        DefaultChoice.SelectedIndex = Profiles.ToList().FindIndex(x => x.Id == defaultProfileId) + 1;
+        choices = [(null, "Add Window"), .. Profiles.Select(x => ((string?)x.Id, x.Name)), .. terminals.Select(x => ((string?)x.Id, x.Name))];
+        DefaultChoice.ItemsSource = choices.Select(x => x.Name).ToArray();
+        DefaultChoice.SelectedIndex = Math.Max(0, choices.FindIndex(x => x.Id == defaultProfileId));
         updatingChoices = false;
     }
 
@@ -43,7 +46,7 @@ public sealed partial class LaunchProfilesEditor : UserControl
     void DefaultChoice_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (updatingChoices || DefaultChoice.SelectedIndex < 0) return;
-        defaultProfileId = DefaultChoice.SelectedIndex == 0 ? null : Profiles[DefaultChoice.SelectedIndex - 1].Id;
+        defaultProfileId = choices[DefaultChoice.SelectedIndex].Id;
         saveTimer.Start();
     }
 

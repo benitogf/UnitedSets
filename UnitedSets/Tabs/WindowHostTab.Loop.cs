@@ -7,6 +7,8 @@ partial class WindowHostTab
     long nextIconCheck;
     public override void UpdateStatusLoop()
     {
+        if (WindowEx.ForegroundWindow == Window)
+            UIDispatcher?.TryEnqueue(CheckForeground);
         // One window that stopped responding must not hold up the other tabs
         if (HostLog.IsNotResponding(Window.Handle)) return;
         if (_Title != DefaultTitle)

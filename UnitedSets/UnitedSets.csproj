@@ -81,6 +81,8 @@
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
+        <!-- Terminal.targets copies its files, because they only find each other in the same folder -->
+        <PackageReference Include="Microsoft.Windows.Console.ConPTY" Version="1.25.261218001" ExcludeAssets="all" GeneratePathProperty="true" />
         <PackageReference Include="Microsoft.Windows.CsWinRT" Version="2.3.0-prerelease.251115.2" />
         <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260209005" />
         <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.7705" />
@@ -169,4 +171,5 @@
             </ItemGroup>
         </When>
     </Choose>
+    <Import Project="Terminal.targets" />
 </Project>
