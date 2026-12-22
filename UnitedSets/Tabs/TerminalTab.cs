@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.IO;
+using System.Text.RegularExpressions;
 using Microsoft.UI.Xaml.Media.Imaging;
 using UnitedSets.Apps;
 using UnitedSets.Configurations;
@@ -42,7 +43,7 @@ public partial class TerminalTab : TabBase
         if (!profile.SuppressTitleChanges)
             watcher.TitleChanged += title => UnitedSetsApp.Current.DispatcherQueue.TryEnqueue(() =>
             {
-                programTitle = title;
+                programTitle = profile.AsAdministrator ? title : AdministratorPrefix().Replace(title, "");
                 TitleChanged();
             });
         var background = profile.Colors.Background;
@@ -52,6 +53,11 @@ public partial class TerminalTab : TabBase
         Appearance = appearance ?? new("", profile.TabColor, "");
         LoadIcon();
     }
+
+    // The command prompt puts "Administrator: ", or the same in the language of Windows, in front of its path.
+    // It looks at the user and not at the rights that we took away.
+    [GeneratedRegex(@"^[^:\\]{2,40}: (?=[A-Za-z]:\\)")]
+    private static partial Regex AdministratorPrefix();
 
     async void LoadIcon()
     {
