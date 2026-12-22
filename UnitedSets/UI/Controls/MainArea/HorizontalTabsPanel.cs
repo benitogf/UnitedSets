@@ -18,8 +18,9 @@ namespace UnitedSets.UI.Controls.MainArea;
                     <ColumnDefinition Width=`LeftInset` />
                     <ColumnDefinition />
                     <ColumnDefinition Width=32 />
-                    <ColumnDefinition Width=`RightInset` />
+                    <ColumnDefinition Auto />
                 </.ColumnDefinitions>
+                <CaptionButtons Grid.Column=3 StretchV />
                 TabView = <HorizontalTabs Grid.Column=1 Left VerticalAlignment=Bottom
                     SelectedItem=`UnitedSetsApp.Current.SelectedTab`
                     SelectedItem=>`SelectedTabBindback`
@@ -47,6 +48,21 @@ partial class HorizontalTabsPanel : Grid, IMainAreaPanel
     static object SelectedTabBindback
     {
         set => UnitedSetsApp.Current.SelectedTab = (TabBase)value;
+    }
+    const double RowHeight = 40, MaximizedRowHeight = 32;
+    public HorizontalTabsPanel()
+    {
+        Init();
+        // The space above the tabs is only there to grab the window, which nobody can do at the edge of the screen
+        Loaded += (_, _) =>
+        {
+            var window = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(XamlRoot.ContentIslandEnvironment.AppWindowId);
+            window.Changed += (_, x) => { if (x.DidPresenterChange || x.DidSizeChange) Update(); };
+            Update();
+
+            void Update() => TabViewBorder.Height =
+                window.Presenter is Microsoft.UI.Windowing.OverlappedPresenter { State: Microsoft.UI.Windowing.OverlappedPresenterState.Maximized } ? MaximizedRowHeight : RowHeight;
+        };
     }
     public event Action? TabSelectionChanged;
     DateTime LatestUpdate;

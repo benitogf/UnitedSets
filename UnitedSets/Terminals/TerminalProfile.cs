@@ -23,6 +23,8 @@ sealed record TerminalProfile
     public int FontSize { get; init; } = 12;
     public Thickness Padding { get; init; } = new(8);
     public string CursorShape { get; init; } = "bar";
+    /// <summary>In percent. Null to use the one from our own settings.</summary>
+    public int? Opacity { get; init; }
     public required TerminalColors Colors { get; init; }
 }
 

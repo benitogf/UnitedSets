@@ -160,6 +160,7 @@ static class TerminalProfiles
                 FontSize = (int)Math.Clamp(Math.Round(GetValue(font, GetNumber, "size") ?? GetValue(layers, GetNumber, "fontSize") ?? 12), 4, 72),
                 Padding = ReadPadding(Get(layers, GetString, "padding")),
                 CursorShape = Get(layers, GetString, "cursorShape") ?? "bar",
+                Opacity = GetValue(layers, GetNumber, "opacity") is { } opacity ? (int)opacity : null,
                 Colors = TerminalColors.Create(x => Get(layers, GetString, x) ?? GetString(scheme, x))
             };
         }

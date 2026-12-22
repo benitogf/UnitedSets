@@ -99,6 +99,16 @@ public partial class UnitedSetsAppSettings
                 Icon = SymbolEx.Color,
                 UserInterfaceVisibility = Visibility.Visible
             },
+            TerminalOpacity = new(
+                () => Configuration.Design!.TerminalOpacity ?? Services.TerminalOpacity.Percent80, x => Configuration.Design!.TerminalOpacity = x,
+                Enums.GetValues<TerminalOpacity>()
+            )
+            {
+                Title = "Terminal opacity",
+                Description = "How much the background of terminals covers. Text gets darker below 80%. A value from Windows Terminal goes first. Ctrl+Shift+mouse wheel changes only the current tab",
+                Icon = SymbolEx.Color,
+                UserInterfaceVisibility = Visibility.Visible
+            },
             Theme = new(
                 () => Configuration.Design!.Theme ?? ElementTheme.Default, x => Configuration.Design!.Theme = x,
                 Enums.GetValues<ElementTheme>()
@@ -258,6 +268,7 @@ public partial class UnitedSetsAppSettings
     public SelectSetting<ElementTheme> Theme { get; }
 
     public SelectSetting<USBackdrop> BackdropMode { get; }
+    public SelectSetting<TerminalOpacity> TerminalOpacity { get; }
     public ColorPickerSetting Background { get; }
 
     SettingsWindow? s_window;
@@ -292,6 +303,25 @@ public enum USBackdrop
     Acrylic,
     Tabbed,
     Transparent
+}
+public enum TerminalOpacity
+{
+    [Display(Name = "100%")]
+    Percent100 = 100,
+    [Display(Name = "95%")]
+    Percent95 = 95,
+    [Display(Name = "90%")]
+    Percent90 = 90,
+    [Display(Name = "85%")]
+    Percent85 = 85,
+    [Display(Name = "80%")]
+    Percent80 = 80,
+    [Display(Name = "70%")]
+    Percent70 = 70,
+    [Display(Name = "60%")]
+    Percent60 = 60,
+    [Display(Name = "50%")]
+    Percent50 = 50
 }
 public enum CloseTabBehaviors
 {

@@ -90,15 +90,17 @@ public partial class UnitedSetsDragRegion : Grid
 
     readonly Microsoft.UI.Dispatching.DispatcherQueueTimer settleTimer;
     List<RectInt32> lastPassthrough = [];
+    List<(RectInt32, NonClientRegionKind)> lastCustom = [];
     // Tabs come, go and change size without changing the size of this element.
     // Clicks on a tab that is missing from the regions would drag the window instead.
     private void DragRegion_LayoutUpdated(object? sender, object e)
     {
         if (current is null || XamlRoot is null) return;
         List<RectInt32> passthrough = [];
-        try { GetClickableRectangles(this, this, passthrough, []); }
+        List<(RectInt32, NonClientRegionKind)> custom = [];
+        try { GetClickableRectangles(this, this, passthrough, custom); }
         catch (ArgumentException) { return; } // An element is just being removed
-        if (passthrough.SequenceEqual(lastPassthrough)) return;
+        if (passthrough.SequenceEqual(lastPassthrough) && custom.SequenceEqual(lastCustom)) return;
         UpdateRegion();
         // Elements can still be moving to their place, which does not update the layout
         settleTimer.Start();
@@ -110,12 +112,12 @@ public partial class UnitedSetsDragRegion : Grid
         try
         {
             current?.SetRegionRects(NonClientRegionKind.Caption,
-                [new(0, 0, (int)ActualWidth, (int)ActualHeight)]
+                [new(0, 0, (int)(ActualWidth * XamlRoot.RasterizationScale), (int)(ActualHeight * XamlRoot.RasterizationScale))]
             );
             List<RectInt32> passthrough = [];
             List<(RectInt32, NonClientRegionKind)> custom = [];
             GetClickableRectangles(this, this, passthrough, custom);
-            lastPassthrough = passthrough;
+            (lastPassthrough, lastCustom) = (passthrough, custom);
             current?.SetRegionRects(NonClientRegionKind.Passthrough, passthrough.ToArray());
             foreach (var (rect, kind) in custom)
                 current?.SetRegionRects(kind, new RectInt32[] { rect });
@@ -164,6 +166,8 @@ clickable:
     static RectInt32 GetRect(UIElement element, UIElement relativeTo)
     {
         var pt = element.TransformToVisual(relativeTo).TransformPoint(default);
-        return new() { X = (int)pt.X, Y = (int)pt.Y, Width = (int)element.ActualSize.X, Height = (int)element.ActualSize.Y };
+        // Windows expects pixels
+        var scale = relativeTo.XamlRoot.RasterizationScale;
+        return new() { X = (int)(pt.X * scale), Y = (int)(pt.Y * scale), Width = (int)(element.ActualSize.X * scale), Height = (int)(element.ActualSize.Y * scale) };
     }
 }

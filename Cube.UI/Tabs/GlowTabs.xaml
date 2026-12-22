@@ -69,9 +69,8 @@
                                 </ListView.ItemsPanel>
                                 <ListView.ItemContainerTransitions>
                                     <TransitionCollection>
-                                        <AddDeleteThemeTransition />
-                                        <RepositionThemeTransition />
-                                        <ContentThemeTransition />
+                                        <!-- None for new tabs, because an app that has started also takes the place of another item -->
+                                        <RepositionThemeTransition IsStaggeringEnabled="False" />
                                     </TransitionCollection>
                                 </ListView.ItemContainerTransitions>
                             </primitives:TabViewListView>
@@ -352,46 +351,52 @@
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal">
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1"/>
-                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="0.3" Duration="0:0:0.1"/>
-                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.1"/>
+                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="0.3" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
                                     </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="PointerOver">
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="0.6" Duration="0:0:0.1"/>
-                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="0.6" Duration="0:0:0.1"/>
-                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1"/>
+                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="0.6" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="0.6" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
                                     </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="0.8" Duration="0:0:0.1"/>
-                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="0.8" Duration="0:0:0.1"/>
-                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1"/>
+                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="0.8" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="0.8" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
                                     </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="Selected">
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.1"/>
-                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.1"/>
-                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1"/>
+                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
                                     </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="PointerOverSelected">
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.1"/>
-                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.1"/>
-                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1"/>
+                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
                                     </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="PressedSelected">
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.1"/>
-                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.1"/>
-                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1"/>
+                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
                                     </Storyboard>
                                 </VisualState>
+                            
+                                <VisualStateGroup.Transitions>
+                                    <!-- Only for the pointer. A tab that is created selected has to look selected at once. -->
+                                    <VisualTransition From="Normal" To="PointerOver" GeneratedDuration="0:0:0.1" />
+                                    <VisualTransition From="PointerOver" To="Normal" GeneratedDuration="0:0:0.1" />
+                                </VisualStateGroup.Transitions>
                             </VisualStateGroup>
                             <VisualStateGroup x:Name="DisabledStates">
                                 <VisualState x:Name="Enabled" />

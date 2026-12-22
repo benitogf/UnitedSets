@@ -49,6 +49,7 @@ public partial class SavedWindowDesign : CloneableBase, INotifyPropertyChanged
     /// <summary>In pixels of the whole desktop, because displays can have different scales.</summary>
     public PointInt? WindowPosition { get; set; }
     public bool? WindowMaximized { get; set; }
+    public TerminalOpacity? TerminalOpacity { get; set; }
     public bool? UseTranslucentWindow { get; set; }
     public string? BorderColor { get; set; }
     public string? BorderGradiant1 { get; set; }

@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using UnitedSets.Mvvm.Services;
 using UnitedSets.Terminals;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
@@ -20,6 +21,7 @@ public sealed partial class TerminalView : Grid
     const double ScrollBarWidth = 12;
     const int MinFontSize = 6, MaxFontSize = 48;
     const int LinesPerNotch = 3;
+    const int MinOpacity = 30;
 
     /// <summary>The user typed or pasted something, or the terminal answered the program.</summary>
     internal event Action<string>? Input;
@@ -29,7 +31,10 @@ public sealed partial class TerminalView : Grid
 
     readonly TerminalProfile profile;
     readonly TerminalOutputWatcher watcher;
-    readonly Border place = new();
+    readonly Border place = new(), edge = new();
+    readonly SolidColorBrush edgeBrush;
+    static Settings.SelectSetting<TerminalOpacity> Setting => UnitedSetsApp.Current.Settings.TerminalOpacity;
+    int opacity;
     readonly ScrollBar scrollBar = new()
     {
         Orientation = Orientation.Vertical,
@@ -60,9 +65,16 @@ public sealed partial class TerminalView : Grid
         this.watcher = watcher;
         fontSize = profile.FontSize;
         (onScroll, onWrite, onMessage) = (OnScroll, OnWrite, OnMessage);
-        Background = new SolidColorBrush(profile.Colors.Background);
+        // So it gets the pointer
+        Background = new SolidColorBrush(Colors.Transparent);
         var padding = profile.Padding;
         place.Margin = new(padding.Left, padding.Top, Math.Max(padding.Right, ScrollBarWidth), padding.Bottom);
+        // Only around the terminal, because it would be visible through it
+        edge.BorderThickness = place.Margin;
+        edge.BorderBrush = edgeBrush = new(profile.Colors.Background);
+        opacity = profile.Opacity ?? (int)Setting.Value;
+        Setting.PropertyChanged += OnSettingChanged;
+        Children.Add(edge);
         Children.Add(place);
         Children.Add(scrollBar);
         scrollBar.ValueChanged += (_, e) =>
@@ -130,19 +142,55 @@ public sealed partial class TerminalView : Grid
         if (isShown) _ = ShowWindow(frame, SW_SHOWNA);
     }
 
+    void OnSettingChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (profile.Opacity is null) SetOpacity((int)Setting.Value);
+    }
+    void SetOpacity(int percent)
+    {
+        percent = Math.Clamp(percent, MinOpacity, 100);
+        if (opacity == percent) return;
+        opacity = percent;
+        if (terminal == 0) return;
+        ApplyTheme();
+        UpdatePlace();
+    }
+
+    // The engine always draws an opaque background, so the whole window is made translucent. That includes the text,
+    // so its colors are brightened by as much as they lose.
+    void ApplyOpacity()
+    {
+        const int GWL_EXSTYLE = -20, WS_EX_LAYERED = 0x00080000;
+        const uint LWA_ALPHA = 2;
+        edgeBrush.Opacity = opacity / 100d;
+        var style = GetWindowLong(frame, GWL_EXSTYLE);
+        _ = SetWindowLong(frame, GWL_EXSTYLE, opacity < 100 ? style | WS_EX_LAYERED : style & ~WS_EX_LAYERED);
+        if (opacity < 100)
+            _ = SetLayeredWindowAttributes(frame, 0, (byte)Math.Round(255 * opacity / 100d), LWA_ALPHA);
+    }
+    Color Brighten(Color color)
+    {
+        // About what is behind the terminal: a dark blur
+        const double behind = 40;
+        var share = opacity / 100d;
+        return Color.FromArgb(255, Adjust(color.R), Adjust(color.G), Adjust(color.B));
+        byte Adjust(byte value) => (byte)Math.Clamp((value - (1 - share) * behind) / share, 0, 255);
+    }
+
     unsafe void ApplyTheme()
     {
+        ApplyOpacity();
         scale = XamlRoot.RasterizationScale;
         var colors = profile.Colors;
         var theme = new TerminalEngine.Theme
         {
             Background = ToNative(colors.Background),
-            Foreground = ToNative(colors.Foreground),
+            Foreground = ToNative(Brighten(colors.Foreground)),
             SelectionBackground = ToNative(colors.SelectionBackground),
             CursorStyle = profile.CursorShape switch { "underscore" or "doubleUnderscore" => 3, "filledBox" or "emptyBox" or "vintage" => 1, _ => 5 }
         };
         for (var i = 0; i < colors.Table.Length; i++)
-            theme.Colors[i] = ToNative(colors.Table[i]);
+            theme.Colors[i] = ToNative(Brighten(colors.Table[i]));
         TerminalEngine.TerminalSetTheme(terminal, theme, profile.FontFace, fontSize, (int)Math.Round(96 * scale));
         // The number of cells can be different now
         lastPlace = default;
@@ -205,8 +253,17 @@ public sealed partial class TerminalView : Grid
     }
     void ScrollTo(int top)
     {
-        if (terminal != 0)
-            TerminalEngine.TerminalUserScroll(terminal, Math.Clamp(top, 0, Math.Max(0, bufferSize - viewHeight)));
+        if (terminal == 0) return;
+        // The engine only tells us about scrolling that it did on its own
+        viewTop = Math.Clamp(top, 0, Math.Max(0, bufferSize - viewHeight));
+        TerminalEngine.TerminalUserScroll(terminal, viewTop);
+        UpdateScrollBar();
+    }
+
+    /// <summary>The user wants to see what is typed.</summary>
+    void ScrollToEnd()
+    {
+        if (viewTop < bufferSize - viewHeight) ScrollTo(bufferSize);
     }
 
     nint OnMessage(nint hwnd, uint message, nint wParam, nint lParam, nuint id, nint data)
@@ -230,14 +287,17 @@ public sealed partial class TerminalView : Grid
             case WM_KEYDOWN or WM_SYSKEYDOWN:
                 swallowCharacter = HandleShortcut((VirtualKey)wParam);
                 if (swallowCharacter) return 0;
+                if ((VirtualKey)wParam is not (VirtualKey.Shift or VirtualKey.Control or VirtualKey.Menu or VirtualKey.LeftWindows or VirtualKey.RightWindows))
+                    ScrollToEnd();
                 TerminalEngine.TerminalSendKeyEvent(terminal, (ushort)wParam, scanCode, flags, true);
                 break;
             case WM_KEYUP or WM_SYSKEYUP:
                 TerminalEngine.TerminalSendKeyEvent(terminal, (ushort)wParam, scanCode, flags, false);
                 break;
             case WM_CHAR:
-                if (!swallowCharacter)
-                    TerminalEngine.TerminalSendCharEvent(terminal, (ushort)wParam, scanCode, flags);
+                if (swallowCharacter) return 0;
+                ScrollToEnd();
+                TerminalEngine.TerminalSendCharEvent(terminal, (ushort)wParam, scanCode, flags);
                 return 0;
             case WM_RBUTTONDOWN:
                 _ = SetFocus(window);
@@ -247,7 +307,8 @@ public sealed partial class TerminalView : Grid
                 return 0;
             case WM_MOUSEWHEEL:
                 var delta = (short)(wParam >> 16);
-                if (IsDown(VirtualKey.Control)) Zoom(Math.Sign(delta));
+                if (IsDown(VirtualKey.Control) && IsDown(VirtualKey.Shift)) SetOpacity(opacity + 5 * Math.Sign(delta));
+                else if (IsDown(VirtualKey.Control)) Zoom(Math.Sign(delta));
                 else if (watcher.UsesMouse && !IsDown(VirtualKey.Shift)) break;
                 else Scroll(delta);
                 return 0;
@@ -267,6 +328,7 @@ public sealed partial class TerminalView : Grid
             ScrollTo(viewTop - lines);
             return;
         }
+        if (!watcher.WantsArrowKeysForWheel) return;
         // Programs like "less" have nothing to scroll here, but understand the arrow keys
         const ushort enhanced = 0x0100, upScanCode = 0x48, downScanCode = 0x50;
         var (key, scanCode) = lines > 0 ? (VirtualKey.Up, upScanCode) : (VirtualKey.Down, downScanCode);
@@ -377,7 +439,12 @@ public sealed partial class TerminalView : Grid
         try
         {
             var content = Clipboard.GetContent();
-            if (!content.Contains(StandardDataFormats.Text)) return;
+            if (!content.Contains(StandardDataFormats.Text))
+            {
+                // Some programs, for example Copilot, can take an image from the clipboard on their own
+                Input?.Invoke("\x16");
+                return;
+            }
             text = await content.GetTextAsync();
         }
         catch (COMException e)
@@ -391,6 +458,7 @@ public sealed partial class TerminalView : Grid
             if (c is '\r' or '\t' || !char.IsControl(c))
                 clean.Append(c);
         if (clean.Length == 0) return;
+        ScrollToEnd();
         Input?.Invoke(watcher.WantsPasteMarkers ? $"\x1b[200~{clean}\x1b[201~" : clean.ToString());
     }
 
@@ -398,6 +466,7 @@ public sealed partial class TerminalView : Grid
     {
         if (isDisposed) return;
         isDisposed = true;
+        Setting.PropertyChanged -= OnSettingChanged;
         lock (sync)
         {
             if (terminal != 0)
@@ -435,6 +504,13 @@ public sealed partial class TerminalView : Grid
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetWindowPos(nint window, nint insertAfter, int x, int y, int width, int height, uint flags);
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    private static partial int GetWindowLong(nint window, int index);
+    [LibraryImport("user32.dll", EntryPoint = "SetWindowLongW")]
+    private static partial int SetWindowLong(nint window, int index, int value);
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetLayeredWindowAttributes(nint window, uint colorKey, byte alpha, uint flags);
     [LibraryImport("user32.dll")]
     private static partial nint SetFocus(nint window);
     [LibraryImport("user32.dll")]
