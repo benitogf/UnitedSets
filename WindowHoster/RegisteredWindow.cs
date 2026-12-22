@@ -42,14 +42,11 @@ public partial class RegisteredWindow : INotifyPropertyChanged
 
     private RegisteredWindow(Window WindowToHost, bool shouldBeHidden, bool concealed)
     {
-        this.concealed = canBeTransparent = concealed;
+        this.concealed = concealed;
         if (WindowToHost.IsMaximized)
             _ = ShowWindowAsync(WindowToHost.Handle, /* SW_RESTORE */ 9);
 
         InitalStylingState = WindowStylingState.GetCurrentState(WindowToHost);
-        if (concealed)
-            // We added this style, so it is not part of what has to be restored
-            InitalStylingState = InitalStylingState with { ExStyles = InitalStylingState.ExStyles & ~LayeredStyle };
         InitalOwner = WindowToHost.Owner;
 
         Window = WindowToHost;
@@ -75,7 +72,7 @@ public partial class RegisteredWindow : INotifyPropertyChanged
                 async delegate
                 {
                     if (CurrentController is not { } controller) return;
-                    if (controller.Updating)
+                    if (controller.Updating || controller.IsWindowAway)
                         // current controller is doing the update
                         return;
                     var cachedLatestRequestedRect = controller.LatestRequestedRect;
@@ -95,7 +92,7 @@ public partial class RegisteredWindow : INotifyPropertyChanged
                         await Task.Delay(200).ContinueWith(x =>
                         {
                             var bounds = Window.Bounds;
-                            if (controller.Updating || bounds == cachedLatestRequestedRect || bounds == controller.LatestRequestedRect)
+                            if (controller.Updating || controller.IsWindowAway || bounds == cachedLatestRequestedRect || bounds == controller.LatestRequestedRect)
                                 // same position or current controller is doing the update
                                 return;
                             if (ShouldWindowBeDetachOnUserMove(Window))
@@ -113,6 +110,8 @@ public partial class RegisteredWindow : INotifyPropertyChanged
             Window.OwnerProcess.Id == Process.Current.Id,
             delegate
             {
+                // Showing a window gives it a new taskbar button
+                TaskbarButton.Remove(WindowToHost.Handle);
                 if (!IsConcealed && (CurrentController is null || !CurrentController.Updating))
                 {
                     ShownByUser?.Invoke();
@@ -123,13 +122,18 @@ public partial class RegisteredWindow : INotifyPropertyChanged
             Window.Handle,
             WinEventTypes.Foreground,
             Window.OwnerProcess.Id == Process.Current.Id,
-            delegate { if (!IsConcealed) ShownByUser?.Invoke(); }
+            delegate
+            {
+                TaskbarButton.Remove(WindowToHost.Handle);
+                if (!IsConcealed) ShownByUser?.Invoke();
+            }
         );
         if (shouldBeHidden && IsValid)
             WindowToHost.IsVisible = false;
         Closed += delegate { BecomesInvalid?.Invoke(); };
         Detached += delegate { BecomesInvalid?.Invoke(); };
         Properties = new(this);
+        TaskbarButton.Remove(WindowToHost.Handle);
         HostLog.WindowAdded(WindowToHost.Handle);
     }
     readonly object windowWorkLock = new();
@@ -153,27 +157,16 @@ public partial class RegisteredWindow : INotifyPropertyChanged
     internal void ApplyFrameChange()
         => _ = SetWindowPos(Window.Handle, 0, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010, SWP_FRAMECHANGED = 0x0020, SWP_NOSENDCHANGING = 0x0400;
-    const WindowExStyles LayeredStyle = (WindowExStyles)0x00080000;
-    volatile bool canBeTransparent;
-    internal WindowExStyles HostingExStyles => canBeTransparent ? LayeredStyle : default;
     /// <summary>
-    /// Lets the window be hidden instantly while its host is dragged. Only for windows whose host shows a thumbnail of them.
+    /// Moves the window off screen at once, even if it does not respond. Its thumbnail stays live.
     /// </summary>
-    public void PrepareForHostDrag()
-        => _ = RunWindowWork("Prepare for drag", () =>
-        {
-            var window = Window;
-            // Already layered windows manage their own transparency
-            if (canBeTransparent || !IsValid || (window.ExStyle & LayeredStyle) != 0) return;
-            window.ExStyle |= LayeredStyle;
-            canBeTransparent = SetLayeredWindowAttributes(window.Handle, 0, 255, LWA_ALPHA);
-        });
-    internal bool SetTransparent(bool transparent)
-        => canBeTransparent && SetLayeredWindowAttributes(Window.Handle, 0, transparent || concealed ? (byte)0 : (byte)255, LWA_ALPHA);
+    internal void MoveOffScreen()
+        // Returns only when the window has handled the move, which can take long
+        => new System.Threading.Thread(() => MoveOffScreen(Window)) { IsBackground = true, Name = "Move Off Screen" }.Start();
 
     volatile bool concealed;
     /// <summary>
-    /// Whether the window is still kept invisible because it is starting up. See <see cref="Conceal"/>.
+    /// Whether the window is still kept off screen because it is starting up. See <see cref="Conceal"/>.
     /// </summary>
     public bool IsConcealed => concealed;
     readonly TaskCompletionSource placed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -195,39 +188,37 @@ public partial class RegisteredWindow : INotifyPropertyChanged
     public void Reveal()
     {
         concealed = false;
-        // The end of the drag shows it otherwise
-        if (!HostDrag.IsActive)
-            SetTransparent(false);
+        CurrentController?.UpdatePosition();
     }
     /// <summary>
-    /// Makes a window invisible without hiding it, so it can start up as usual without being seen.
-    /// It is gone from the screen at once, but this only returns when the window handles messages.
+    /// Lets a window start up as usual without being seen. It is gone from the screen at once,
+    /// but this only returns when the window handles messages.
     /// </summary>
-    /// <returns>False if the window manages its own transparency, or did not allow it. It is still off screen then.</returns>
-    public static bool Conceal(Window window)
+    public static void Conceal(Window window)
     {
-        // Without SWP_NOSENDCHANGING, Windows asks the app before it moves the window,
-        // and a game that is still loading can take seconds to answer.
-        var screen = GetVirtualScreen();
-        SetWindowPos(window.Handle, 0, screen.Right + OffScreenMargin, screen.Top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING);
-        if ((window.ExStyle & LayeredStyle) != 0) return false;
-        window.ExStyle |= LayeredStyle;
-        return SetLayeredWindowAttributes(window.Handle, 0, 0, LWA_ALPHA);
+        // First, because the move only returns when the window has answered
+        TaskbarButton.Remove(window.Handle);
+        MoveOffScreen(window);
     }
     /// <summary>
     /// Undoes <see cref="Conceal"/> for a window that does not become a <see cref="RegisteredWindow"/>.
     /// </summary>
     public static void UndoConceal(Window window)
     {
-        SetLayeredWindowAttributes(window.Handle, 0, 255, LWA_ALPHA);
-        window.ExStyle &= ~LayeredStyle;
         EnsureOnScreen(window);
+        TaskbarButton.Restore(window.Handle);
     }
+    static void MoveOffScreen(Window window)
+        => SetPosition(window, new(GetOffScreenX(), 0, 0, 0), SWP_NOSIZE);
+    internal static int GetOffScreenX() => GetVirtualScreen().Right + OffScreenMargin;
+
+    internal static void SetPosition(Window window, System.Drawing.Rectangle bounds, uint flags = 0)
+        // Without SWP_NOSENDCHANGING, Windows asks the app before it moves the window. Games that are loading
+        // or in the background take up to seconds to answer. Like this it is moved first and told afterwards.
+        => SetWindowPos(window.Handle, 0, bounds.X, bounds.Y, bounds.Width, bounds.Height, flags | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING);
+
     const int OffScreenMargin = 200;
-    /// <summary>
-    /// Brings a window back that <see cref="Conceal"/> moved off screen.
-    /// </summary>
-    public static void EnsureOnScreen(Window window)
+    static void EnsureOnScreen(Window window)
     {
         if (window.Bounds.IntersectsWith(GetVirtualScreen())) return;
         SetWindowPos(window.Handle, 0, OffScreenMargin, OffScreenMargin, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
@@ -329,7 +320,6 @@ public partial class RegisteredWindow : INotifyPropertyChanged
         var windowToHost = Window;
         HostLog.WindowRemoved(windowToHost.Handle, "detached");
         concealed = false;
-        SetTransparent(false);
         await RunWindowWork("Detach", () =>
         {
             windowToHost.Region = InitalStylingState.Region;
@@ -339,6 +329,7 @@ public partial class RegisteredWindow : INotifyPropertyChanged
             EnsureOnScreen(windowToHost);
             windowToHost.IsVisible = true;
             Dispose();
+            TaskbarButton.Restore(windowToHost.Handle);
         });
         Detached?.Invoke();
     }
@@ -371,7 +362,6 @@ public partial class RegisteredWindow : INotifyPropertyChanged
         return new(window, shouldBeHidden, concealed);
     }
 
-    const uint LWA_ALPHA = 2;
     [System.Runtime.InteropServices.LibraryImport("user32.dll")]
     private static partial int GetSystemMetrics(int index);
 
@@ -382,10 +372,6 @@ public partial class RegisteredWindow : INotifyPropertyChanged
     [System.Runtime.InteropServices.LibraryImport("user32.dll")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
     private static partial bool SetWindowPos(nint window, nint insertAfter, int x, int y, int width, int height, uint flags);
-
-    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
-    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
-    private static partial bool SetLayeredWindowAttributes(nint window, uint colorKey, byte alpha, uint flags);
 
     [System.Runtime.InteropServices.LibraryImport("user32.dll")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]

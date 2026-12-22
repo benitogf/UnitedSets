@@ -12,6 +12,7 @@ partial class TabBase
     {
         ChangeSwitcherIcon();
         InvokePropertyChanged(nameof(Icon));
+        InvokePropertyChanged(nameof(DisplayIcon));
     }
 
     protected void InvokePropertyChanged(string? PropertyName)

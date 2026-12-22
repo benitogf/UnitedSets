@@ -13,4 +13,10 @@ public class LaunchProfile
     /// Falls back to the folder of <see cref="Executable"/> when empty.
     /// </summary>
     public string WorkingDirectory { get; set; } = "";
+    /// <summary>
+    /// What its tabs are called. The title of the window when empty.
+    /// </summary>
+    public string TabName { get; set; } = "";
+    public string TabColor { get; set; } = "";
+    public string TabIcon { get; set; } = "";
 }

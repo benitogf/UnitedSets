@@ -8,8 +8,15 @@ public sealed partial class BasicTabFlyoutModule
     {
         this.TabBase = TabBase;
         InitializeComponent();
+        AppearancePicker.Show(TabBase.Color, TabBase.CustomIcon);
     }
     readonly TabBase TabBase;
+
+    void AppearanceChanged()
+    {
+        TabBase.Color = AppearancePicker.SelectedColor;
+        TabBase.CustomIcon = AppearancePicker.SelectedIcon;
+    }
 
     [Event(typeof(TextChangedEventHandler))]
     private void TabNameTextBoxChanged()

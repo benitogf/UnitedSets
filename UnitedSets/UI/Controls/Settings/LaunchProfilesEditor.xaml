@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:configurations="using:UnitedSets.Configurations"
+    xmlns:controls="using:UnitedSets.UI.Controls"
 >
     <StackPanel Padding="20,16" Spacing="12">
         <ComboBox x:Name="DefaultChoice" Header="+ button opens" MinWidth="250" SelectionChanged="DefaultChoice_SelectionChanged"/>
@@ -18,6 +19,8 @@
                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                     >
                         <TextBox Header="Name" Text="{x:Bind Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" TextChanged="Profile_TextChanged"/>
+                        <TextBox Header="Tab name" PlaceholderText="The title of its window" Text="{x:Bind TabName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" TextChanged="Profile_TextChanged"/>
+                        <controls:TabAppearancePicker App="{x:Bind}" Changed="Appearance_Changed"/>
                         <TextBox Header="Program" Text="{x:Bind Executable, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" TextChanged="Profile_TextChanged"/>
                         <TextBox Header="Arguments" Text="{x:Bind Arguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" TextChanged="Profile_TextChanged"/>
                         <TextBox Header="Start in" PlaceholderText="The program's folder" Text="{x:Bind WorkingDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" TextChanged="Profile_TextChanged"/>

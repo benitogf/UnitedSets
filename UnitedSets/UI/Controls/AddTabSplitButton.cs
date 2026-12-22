@@ -1,8 +1,7 @@
 ﻿using Microsoft.UI.Text;
 using UnitedSets.Apps;
 using UnitedSets.Configurations;
-using UnitedSets.Tabs;
-using WinWrapper.Input;
+using UnitedSets.Helpers;
 
 namespace UnitedSets.UI.Controls;
 
@@ -32,11 +31,16 @@ partial class AddTabSplitButton : Grid
 {
     readonly MenuFlyout menu = new()
     {
-        Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight,
+        Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft,
         ShouldConstrainToRootBounds = false
     };
+    readonly Dictionary<string, Microsoft.UI.Xaml.Media.Imaging.BitmapImage?> icons = [];
+
     public AddTabSplitButton()
     {
+        // Quiet until the pointer is over it
+        foreach (var key in (string[])["SplitButtonBackground", "SplitButtonBorderBrush", "SplitButtonBorderBrushDivider"])
+            Resources[key] = new SolidColorBrush(Colors.Transparent);
         menu.Opening += (_, _) => UpdateMenu();
         // An empty flyout does not open
         UpdateMenu();
@@ -48,20 +52,12 @@ partial class AddTabSplitButton : Grid
     }
     void OnSimplifiedAddTabClick()
     {
-        if (Keyboard.IsShiftDown)
-            AddSplitableTab();
-        else if (UnitedSetsApp.Current.DefaultLaunchProfile is { } profile)
+        if (UnitedSetsApp.Current.DefaultLaunchProfile is { } profile)
             UnitedSetsApp.Current.LaunchAsTab(profile);
         else
             menu.ShowAt(smallBtn);
     }
-    void OnAddTabClick()
-    {
-        if (Keyboard.IsShiftDown)
-            AddSplitableTab();
-        else
-            UnitedSetsApp.Current.OpenDefaultTab();
-    }
+    static void OnAddTabClick() => UnitedSetsApp.Current.OpenDefaultTab();
     void UpdateMenu()
     {
         var app = UnitedSetsApp.Current;
@@ -70,41 +66,57 @@ partial class AddTabSplitButton : Grid
 
         menu.Items.Clear();
         foreach (var profile in profiles)
-            AddItem(profile.Name, () => app.LaunchAsTab(profile), isDefault: profile == defaultProfile);
+        {
+            var item = AddItem(profile.Name, "", () => app.LaunchAsTab(profile), isDefault: profile == defaultProfile);
+            SetAppIcon(item, string.IsNullOrWhiteSpace(profile.TabIcon) ? profile.Executable : profile.TabIcon);
+        }
         if (profiles.Count > 0)
             menu.Items.Add(new MenuFlyoutSeparator());
-        AddItem("Add Window", app.OpenAddTabDialog, isDefault: defaultProfile is null);
-        AddItem("Add Splitable Tab", AddSplitableTab);
+        AddItem("Add window...", "\uE710", app.OpenAddTabDialog, isDefault: defaultProfile is null);
         menu.Items.Add(new MenuFlyoutSeparator());
 
-        if (profiles.Count > 0)
+        var openSet = new MenuFlyoutSubItem { Text = "Open set", Icon = new FontIcon { Glyph = "\uE838" } };
+        foreach (var name in SavedSet.GetNames())
         {
-            var defaultMenu = new MenuFlyoutSubItem { Text = "+ button opens" };
-            AddDefaultChoice(defaultMenu, "Add Window", null, defaultProfile is null);
-            foreach (var profile in profiles)
-                AddDefaultChoice(defaultMenu, profile.Name, profile, profile == defaultProfile);
-            menu.Items.Add(defaultMenu);
+            var item = new MenuFlyoutItem { Text = name };
+            item.Click += (_, _) => app.OpenSet(name);
+            openSet.Items.Add(item);
         }
-        AddItem("Manage apps...", () => app.Settings.LaunchSettings(app.MainWindow));
+        if (openSet.Items.Count > 0)
+        {
+            openSet.Items.Add(new MenuFlyoutSeparator());
+            var openFolder = new MenuFlyoutItem { Text = "Show files" };
+            openFolder.Click += (_, _) => System.Diagnostics.Process.Start("explorer.exe", $"\"{SavedSet.Folder}\"");
+            openSet.Items.Add(openFolder);
+        }
+        else
+            openSet.IsEnabled = false;
+        menu.Items.Add(openSet);
+        AddItem("Save set...", "\uE74E", () => new SaveSetFlyout().ShowAt(this)).IsEnabled = app.Tabs.Count > 0;
+        menu.Items.Add(new MenuFlyoutSeparator());
+        AddItem("Settings", "\uE713", () => app.Settings.LaunchSettings(app.MainWindow));
     }
-    void AddItem(string text, Action onClick, bool isDefault = false)
+    async void SetAppIcon(MenuFlyoutItem item, string icon)
+    {
+        if (TabIcon.GetGlyph(icon) is { Length: > 0 } glyph)
+        {
+            item.Icon = new FontIcon { Glyph = glyph };
+            return;
+        }
+        if (!icons.TryGetValue(icon, out var image))
+            icons[icon] = image = await TabIcon.LoadImageAsync(icon);
+        if (image is not null)
+            item.Icon = new ImageIcon { Source = image };
+    }
+    MenuFlyoutItem AddItem(string text, string glyph, Action onClick, bool isDefault = false)
     {
         var item = new MenuFlyoutItem { Text = text };
+        if (glyph.Length > 0)
+            item.Icon = new FontIcon { Glyph = glyph };
         if (isDefault)
-            item.FontWeight = FontWeights.Bold;
+            item.FontWeight = FontWeights.SemiBold;
         item.Click += (_, _) => onClick();
         menu.Items.Add(item);
-    }
-    static void AddDefaultChoice(MenuFlyoutSubItem parent, string text, LaunchProfile? profile, bool isChecked)
-    {
-        var item = new RadioMenuFlyoutItem { Text = text, GroupName = "DefaultLaunchProfile", IsChecked = isChecked };
-        item.Click += (_, _) => UnitedSetsApp.Current.SaveLaunchProfiles(UnitedSetsApp.Current.LaunchProfiles, profile?.Id);
-        parent.Items.Add(item);
-    }
-    void AddSplitableTab()
-    {
-        var newTab = new CellTab(Constants.IsAltTabVisible);
-        UnitedSetsApp.Current.Tabs.Add(newTab);
-        UnitedSetsApp.Current.SelectedTab = newTab;
+        return item;
     }
 }

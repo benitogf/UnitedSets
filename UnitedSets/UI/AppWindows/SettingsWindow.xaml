@@ -51,6 +51,14 @@
                     </StackPanel>
                     <!--<TextBlock FontSize="12" FontWeight="SemiBold" Margin="4">Warning options only effect this instance unless you click "Make These Settings the Defaults"</TextBlock>-->
                     <TextBlock FontSize="14" FontWeight="SemiBold" Margin="4, 24, 4, 4">Options</TextBlock>
+                    <settings:SettingsBlockControl Title="Apps" Margin="2" Description="Apps you can start as a tab, and what the + button opens">
+                        <settings:SettingsBlockControl.Icon>
+                            <SymbolIcon VerticalAlignment="Center" Symbol="Add"/>
+                        </settings:SettingsBlockControl.Icon>
+                        <settings:SettingsBlockControl.ExpandableContent>
+                            <controls:LaunchProfilesEditor/>
+                        </settings:SettingsBlockControl.ExpandableContent>
+                    </settings:SettingsBlockControl>
                     <ItemsControl ItemsSource="{x:Bind Settings.AllSettings}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="USsettings:Setting">
@@ -84,14 +92,6 @@
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
-                    <settings:SettingsBlockControl Title="Apps" Margin="2" Description="Apps you can start as a tab, and what the + button opens">
-                        <settings:SettingsBlockControl.Icon>
-                            <SymbolIcon VerticalAlignment="Center" Symbol="Add"/>
-                        </settings:SettingsBlockControl.Icon>
-                        <settings:SettingsBlockControl.ExpandableContent>
-                            <controls:LaunchProfilesEditor/>
-                        </settings:SettingsBlockControl.ExpandableContent>
-                    </settings:SettingsBlockControl>
                     <settings:SettingsBlockControl Title="About" Margin="2" Description="Credits, links and information">
                         <settings:SettingsBlockControl.Icon>
                             <icons:FluentIconElement VerticalAlignment="Center" Symbol="Info24"/>

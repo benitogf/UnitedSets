@@ -40,8 +40,20 @@ public abstract partial class TabBase : INotifyPropertyChanged
             ShouldConstrainToRootBounds = false,
             Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Bottom
         };
-        foreach (var ele in Elements)
-            sp.Children.Add(ele);
+        if (Elements.Length > 0)
+        {
+            var more = new StackPanel { Spacing = 8 };
+            foreach (var element in Elements)
+                more.Children.Add(element);
+            // Rarely needed, and much longer than the rest
+            sp.Children.Add(new Expander
+            {
+                Header = "Window settings",
+                Content = more,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch
+            });
+        }
         flyout.ShowAt((FrameworkElement)RelativeTo);
     }
 	protected virtual void DoRemoveTab()

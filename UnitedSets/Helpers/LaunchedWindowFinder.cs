@@ -22,7 +22,7 @@ sealed partial class LaunchedWindowFinder : IDisposable
     // Windows reuses process ids, so an old orphan can look like our child
     readonly HashSet<uint> existingProcesses = [.. EnumerateProcesses().Select(x => x.Id)];
     readonly TaskCompletionSource<uint> launched = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    readonly ConcurrentDictionary<nint, Task<bool>> concealed = [];
+    readonly ConcurrentDictionary<nint, Task> concealed = [];
     uint hookThreadId;
     volatile bool disposed;
 
@@ -62,7 +62,7 @@ sealed partial class LaunchedWindowFinder : IDisposable
             if (concealed.TryGetValue(window, out var concealing) &&
                 await Task.WhenAny(concealing, Task.Delay(ConcealTimeout, cancellation)).ConfigureAwait(false) == concealing)
             {
-                isConcealed = await concealing.ConfigureAwait(false);
+                isConcealed = true;
                 // From here on the tab takes care of showing it
                 concealed.TryRemove(window, out _);
             }
@@ -80,14 +80,11 @@ sealed partial class LaunchedWindowFinder : IDisposable
         PostThreadMessage(hookThreadId, WM_QUIT, 0, 0);
         foreach (var (window, concealing) in concealed)
             _ = concealing.ContinueWith(
-                x =>
+                _ =>
                 {
                     var left = WindowEx.FromWindowHandle(window);
-                    if (!left.IsValid) return;
-                    if (x.Result)
+                    if (left.IsValid && left.IsVisible)
                         RegisteredWindow.UndoConceal(left);
-                    else
-                        RegisteredWindow.EnsureOnScreen(left);
                 },
                 TaskContinuationOptions.OnlyOnRanToCompletion
             );
@@ -101,13 +98,21 @@ sealed partial class LaunchedWindowFinder : IDisposable
         {
             if (disposed || idObject != 0 || idChild != 0) return;
             _ = GetWindowThreadProcessId(window, out var processId);
-            if (existingProcesses.Contains(processId) || concealed.ContainsKey(window) || !CanBeMainWindow(window)) return;
+            if (existingProcesses.Contains(processId) || concealed.ContainsKey(window)) return;
+            var isSplash = eventType == EVENT_OBJECT_SHOW && IsSplash(window);
+            if (!isSplash && !CanBeMainWindow(window)) return;
             // Many apps create helper windows that they never show
             if (eventType != EVENT_OBJECT_SHOW && !LooksLikeMainWindow(window)) return;
             if (!WaitForLaunch(out var rootId)) return;
             // Quick for the usual case, because the window is visible within milliseconds
             if (processId != rootId && !GetFamily(rootId, out _).Contains(processId)) return;
 
+            if (isSplash)
+            {
+                // It never comes back, and it is moved again when it is shown again
+                _ = Task.Factory.StartNew(() => Conceal(window), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                return;
+            }
             // Waits until the app handles messages, so it gets its own thread. Several starting apps would
             // otherwise use up the thread pool, and everything else would wait for them.
             concealed[window] = Task.Factory.StartNew(() => Conceal(window), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
@@ -126,6 +131,7 @@ sealed partial class LaunchedWindowFinder : IDisposable
     {
         _ = CanBeMainWindow(0);
         _ = LooksLikeMainWindow(0);
+        _ = IsSplash(0);
         Task.Factory.StartNew(() => Conceal(0), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).Wait();
     }
 
@@ -138,14 +144,12 @@ sealed partial class LaunchedWindowFinder : IDisposable
         return true;
     }
 
-    static bool Conceal(nint window)
+    static void Conceal(nint window)
     {
         var start = Stopwatch.GetTimestamp();
-        var wasVisible = IsWindowVisible(window);
-        var success = RegisteredWindow.Conceal(WindowEx.FromWindowHandle(window));
-        if (success)
-            HostLog.Write("launch", $"concealed window=0x{window:X} class={GetClassName(window)} took={Stopwatch.GetElapsedTime(start).TotalMilliseconds:F0}ms visible before={wasVisible} after={IsWindowVisible(window)}");
-        return success;
+        RegisteredWindow.Conceal(WindowEx.FromWindowHandle(window));
+        if (window != 0)
+            HostLog.Write("launch", $"concealed window=0x{window:X} class={GetClassName(window)}, it answered after {Stopwatch.GetElapsedTime(start).TotalMilliseconds:F0}ms");
     }
 
     HashSet<uint> GetFamily(uint rootId, out bool anyAlive)
@@ -183,6 +187,12 @@ sealed partial class LaunchedWindowFinder : IDisposable
         && GetWindow(window, GW_OWNER) == 0
         && !IsToolWindow(window)
         && GetClassName(window) is not "#32770";
+
+    // A dialog without a title bar. Messages to the user have one.
+    static bool IsSplash(nint window)
+        => GetClassName(window) is "#32770"
+        && GetAncestor(window, GA_ROOT) == window
+        && (GetWindowLong(window, GWL_STYLE) & WS_CAPTION) != WS_CAPTION;
 
     // Not the small hidden helper windows that many apps create
     static bool LooksLikeMainWindow(nint window)

@@ -38,11 +38,6 @@ namespace UnitedSets.UI.Controls.MainArea;
                         </HStack>
                 </HStack>
                 <HStack CenterV Grid.Column=3>
-                    <MainWindowControlButton
-                        CenterV
-                        Style=`(Style)App.Current.Resources["ToolbarButton"]`
-                        MainWindow=`UnitedSetsApp.Current.MainWindow`
-                    />
                     if (`HasTab`)
                     {
                         <Button

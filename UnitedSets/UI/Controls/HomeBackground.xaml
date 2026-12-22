@@ -48,8 +48,7 @@
         </TextBlock>
         <TextBlock FontSize="14" FontWeight="SemiBold" Margin="0, 12, 0, 4">Hotkeys:</TextBlock>
         <TextBlock>
-        • [SHIFT] + "New Tab + Icon": Create Splitable Tab
-        <LineBreak/>• Hold [CTRL] while dragging window on top of United Sets:
+        • Hold [CTRL] while dragging window on top of United Sets:
         <LineBreak/>&#160;&#160;add that window to United Sets
         <LineBreak/>• Hold [SHIFT] while opening United Sets:
         <LineBreak/>&#160;&#160;separate app taskbar icons

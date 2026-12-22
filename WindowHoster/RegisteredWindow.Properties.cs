@@ -79,7 +79,7 @@ public partial class RegisteredWindowProperties : INotifyPropertyChanged
             else
             {
                 window.DwmAttribute.Set(DwmWindowAttribute.SystemBackdropTypes, self.InitalStylingState.Backdrop);
-                window.ExStyle = self.InitalStylingState.ExStyles | self.HostingExStyles;
+                window.ExStyle = self.InitalStylingState.ExStyles;
                 window.Region = null;
             }
         });

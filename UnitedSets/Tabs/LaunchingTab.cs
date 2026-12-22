@@ -22,15 +22,17 @@ public partial class LaunchingTab : TabBase
     /// <summary>Whether the app should be ended too, instead of only being let go.</summary>
     public bool ShouldEndApp { get; private set; }
 
-    public override LoadingView? LoadingView { get; }
+    public override LoadingView LoadingView { get; }
     protected override Bitmap? BitmapIcon => null;
     BitmapImage? icon;
     public override BitmapImage? Icon => icon;
 
-    public LaunchingTab(LaunchProfile profile) : base(Constants.IsAltTabVisible)
+    public LaunchingTab(LaunchProfile profile, TabAppearance? appearance = null) : base(Constants.IsAltTabVisible)
     {
+        LaunchedApp = profile;
+        Appearance = appearance ?? new(profile.TabName, profile.TabColor, profile.TabIcon);
         name = profile.Name;
-        LoadingView = new(name);
+        LoadingView = new(string.IsNullOrWhiteSpace(CustomTitle) ? name : CustomTitle);
         executable = profile.Executable;
         LoadIcon();
     }
@@ -44,21 +46,9 @@ public partial class LaunchingTab : TabBase
     async void LoadIcon()
     {
         if (knownIcons.TryGetValue(executable, out icon)) return;
-        try
-        {
-            using var bitmap = await Task.Run(() =>
-            {
-                using var exeIcon = System.Drawing.Icon.ExtractAssociatedIcon(executable);
-                return exeIcon?.ToBitmap();
-            });
-            if (bitmap is null) return;
-            icon = await bitmap.ToXAMLBitmapImageAsync();
+        icon = await TabIcon.LoadImageAsync(executable);
+        if (icon is not null)
             OnIconChanged();
-        }
-        catch (Exception e) when (e is System.IO.IOException or ArgumentException or COMException)
-        {
-            // Only decoration. The app shows its own icon later.
-        }
     }
     public override string DefaultTitle => name;
     public override IEnumerable<WindowEx> Windows => Enumerable.Repeat(default(WindowEx), 0);

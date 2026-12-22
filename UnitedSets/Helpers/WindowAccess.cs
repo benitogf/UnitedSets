@@ -17,9 +17,20 @@ static partial class WindowAccess
     public static void PlaceBehind(WindowEx window, WindowEx front)
     {
         if (window.IsMinimized) return;
-        // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
-        _ = SetWindowPos(window.Handle, front.Handle, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+        // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOSENDCHANGING, so it is not held up by a busy window
+        _ = SetWindowPos(window.Handle, front.Handle, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0400);
     }
+
+    public static bool IsBehind(WindowEx window, WindowEx front)
+    {
+        const uint GW_HWNDPREV = 3;
+        for (var above = window.Handle; above != 0; above = GetWindow(above, GW_HWNDPREV))
+            if (above == front.Handle) return true;
+        return false;
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetWindow(nint window, uint command);
 
     /// <summary>
     /// Works without being the active app, unlike activating the window.
@@ -31,6 +42,37 @@ static partial class WindowAccess
             // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
             _ = SetWindowPos(window.Handle, layer, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
     }
+
+    /// <summary>
+    /// Gives the focus to a window even if another app has it now.
+    /// </summary>
+    public static bool TakeFocusFor(WindowEx window)
+    {
+        // Windows only lets an app do this that received the last input, so send a mouse move of zero pixels
+        var input = new MouseInput { Type = 0, Flags = /* MOUSEEVENTF_MOVE */ 1 };
+        _ = SendInput(1, ref input, Marshal.SizeOf<MouseInput>());
+        return SetForegroundWindow(window.Handle);
+    }
+
+    // The INPUT structure for a mouse, including the padding in front of the pointer sized fields
+    [StructLayout(LayoutKind.Sequential)]
+    struct MouseInput
+    {
+        public nint Type;
+        public int X;
+        public int Y;
+        public uint Data;
+        public uint Flags;
+        public uint Time;
+        public nint ExtraInfo;
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial uint SendInput(uint count, ref MouseInput input, int size);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetForegroundWindow(nint window);
 
     const int ERROR_ACCESS_DENIED = 5;
     // SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS

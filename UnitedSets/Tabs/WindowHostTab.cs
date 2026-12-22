@@ -27,10 +27,22 @@ public partial class WindowHostTab : TabBase
         UpdateAppIcon();
     }
 
+    long activatedByHostAt = -10_000;
+    public void NoteActivatedByHost() => activatedByHostAt = Environment.TickCount64;
+
     private void AttemptToSelectTab()
     {
         UIDispatcher.TryEnqueue(() =>
         {
+            if (loadingView is not null) return;
+            // Busy games take the focus long after we gave it to them. The user can be in another tab by then.
+            if (Environment.TickCount64 - activatedByHostAt < 2000 && UnitedSetsApp.Current.SelectedTab is WindowHostTab selected && selected != this)
+            {
+                HostLog.Write("tab", $"hwnd=0x{Window.Handle:X} became the active window too late, going back to hwnd=0x{selected.Window.Handle:X}");
+                selected.NoteActivatedByHost();
+                WindowAccess.TakeFocusFor(selected.Window);
+                return;
+            }
             // Activating the app only brings its own window to the front, not ours around it
             WindowAccess.PlaceBehind(UnitedSetsApp.Current.MainWindow.Win32Window, Window);
             if (UnitedSetsApp.Current.SelectedTab == this) return;
@@ -65,14 +77,41 @@ public partial class WindowHostTab : TabBase
         else
             FinishLoading();
     }
+    /// <summary>
+    /// Puts the app at its place behind our window and waits until it can be shown. Games stay black off screen,
+    /// and for up to a second after they come back.
+    /// </summary>
+    public async Task PrepareBehindAsync()
+    {
+        var host = UnitedSetsApp.Current.MainWindow.Win32Window;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        // Starting apps bring themselves to the front, so once is not always enough
+        var behindInARow = 0;
+        while (clock.ElapsedMilliseconds < 3000 && Window.IsValid && behindInARow < 3)
+        {
+            if (WindowAccess.IsBehind(Window, host))
+                behindInARow++;
+            else
+            {
+                behindInARow = 0;
+                await Task.WhenAny(Task.Run(() => WindowAccess.PlaceBehind(Window, host)), Task.Delay(1000));
+            }
+            await Task.Delay(15);
+        }
+        RegisteredWindow.Reveal();
+        while (clock.ElapsedMilliseconds < 4000 && Window.IsValid && !Window.Bounds.IntersectsWith(host.Bounds))
+            await Task.Delay(15);
+        await WindowContent.WaitUntilDrawnAsync(Window, TimeSpan.FromSeconds(3));
+    }
     public void FinishLoading()
     {
         loadingView = null;
         RegisteredWindow.Reveal();
     }
 
-    /// <param name="launching">The tab to take over from when the app has started. The window has to be concealed.</param>
-    public static WindowHostTab? Create(WindowEx newWindow, LaunchingTab? launching = null)
+    /// <param name="launching">The tab to take over from.</param>
+    /// <param name="concealed">Whether the window is hidden until the app has started.</param>
+    public static WindowHostTab? Create(WindowEx newWindow, LaunchingTab? launching = null, bool concealed = false)
     {
         if (!newWindow.IsValid)
             return null;
@@ -96,16 +135,21 @@ public partial class WindowHostTab : TabBase
             return null;
         }
         using var _ = HostLog.Measure("Add window", newWindow.Handle);
-        var registeredWindow = PostProcessingRegisteredWindow.Register(newWindow, concealed: launching is not null);
+        var registeredWindow = PostProcessingRegisteredWindow.Register(newWindow, concealed: concealed);
         if (registeredWindow is null)
             return null;
         var tab = new WindowHostTab(registeredWindow, UnitedSetsApp.Current.DispatcherQueue, newWindow, Constants.IsAltTabVisible)
         {
-            loadingView = launching?.LoadingView,
+            loadingView = concealed ? launching?.LoadingView : null,
             launchedFrom = launching,
             _IconBmpImg = launching?.Icon
         };
         if (launching is not null)
+        {
+            tab.LaunchedApp = launching.LaunchedApp;
+            tab.Appearance = launching.Appearance;
+        }
+        if (concealed)
             tab.RevealWhenStarted();
         return tab;
     }

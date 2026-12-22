@@ -15,11 +15,16 @@ public sealed partial class LoadingView : Grid
     static readonly TimeSpan CompleteDuration = TimeSpan.FromMilliseconds(250);
     public static readonly TimeSpan FadeDuration = TimeSpan.FromMilliseconds(220);
 
+    readonly string name;
+    readonly TextBlock text;
     readonly InsetClip clip;
     bool completed;
 
     public LoadingView(string name)
     {
+        this.name = name;
+        Background = (Brush)Application.Current.Resources["TabContentBrush"];
+        text = new() { Text = $"{name} starts after the other apps", HorizontalAlignment = HorizontalAlignment.Center, Opacity = 0.7 };
         var bar = new Border
         {
             Width = BarWidth,
@@ -41,7 +46,7 @@ public sealed partial class LoadingView : Grid
             Spacing = 16,
             Children =
             {
-                new TextBlock { Text = $"Starting {name}", HorizontalAlignment = HorizontalAlignment.Center, Opacity = 0.7 },
+                text,
                 new Grid { Children = { track, bar } }
             }
         });
@@ -51,6 +56,12 @@ public sealed partial class LoadingView : Grid
         clip = compositor.CreateInsetClip(0, 0, BarWidth, 0);
         visual.Clip = clip;
 
+    }
+
+    public void Start()
+    {
+        text.Text = $"Starting {name}";
+        var compositor = clip.Compositor;
         var progress = compositor.CreateScalarKeyFrameAnimation();
         progress.Duration = TypicalDuration * 4;
         progress.InsertKeyFrame(0, BarWidth);

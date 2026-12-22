@@ -53,7 +53,7 @@ public partial class RegisteredWindowController
             }
             LatestRequestedRect = requestedRect;
             var moveStart = Stopwatch.GetTimestamp();
-            window.Bounds = requestedRect;
+            RegisteredWindow.SetPosition(window, requestedRect);
             RecordMove(Stopwatch.GetElapsedTime(moveStart).TotalMilliseconds);
             if (queueSetVisible)
             {
@@ -65,16 +65,12 @@ public partial class RegisteredWindowController
         finally
         {
             Updating = false;
-            lock (dragLock)
-                // A new drag can start while the window was still being placed
-                if (!hiddenForDrag)
-                {
-                    // It can also be over already. Then the window is at an outdated place and has to move again first.
-                    if (TryGetRequestedRect(out var latestRect) && latestRect != LatestRequestedRect)
-                        UpdatePosition();
-                    else
-                        self.SetTransparent(false);
-                }
+            // A new drag can have started while the window was still being placed
+            if (hiddenForDrag)
+                self.MoveOffScreen();
+            // It can also be over already. Then the window is at an outdated place.
+            else if (TryGetRequestedRect(out var latestRect) && latestRect != LatestRequestedRect)
+                UpdatePosition();
         }
     }
     bool TryGetRequestedRect(out Rectangle requestedRect)
@@ -103,21 +99,25 @@ public partial class RegisteredWindowController
                 Height = requestedRect.Height + cropRegion.Top + cropRegion.Bottom
             };
         }
+        if (self.IsConcealed)
+            // It already gets its size, so it can draw everything before it is shown
+            requestedRect.X = RegisteredWindow.GetOffScreenX();
         return true;
     }
-    readonly object dragLock = new();
     volatile bool hiddenForDrag;
+    /// <summary>Whether the window is off screen on purpose.</summary>
+    internal bool IsWindowAway => hiddenForDrag || self.IsConcealed;
     void HostDragStarted(nint host)
     {
-        if (host != Parent.Handle || self.CompatablityMode.NoMoving) return;
-        lock (dragLock)
-            hiddenForDrag = self.SetTransparent(true);
+        // Windows with owner hosting have no thumbnail that could be shown meanwhile
+        if (host != Parent.Handle || self.CompatablityMode.NoMoving || self.UsesOwnerHosting) return;
+        hiddenForDrag = true;
+        self.MoveOffScreen();
     }
     void HostDragEnded(nint host)
     {
         if (host != Parent.Handle) return;
-        lock (dragLock)
-            hiddenForDrag = false;
+        hiddenForDrag = false;
         UpdatePosition();
     }
     int moveCount;

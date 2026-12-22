@@ -45,6 +45,8 @@
                     DragOver="OnDragOverTabViewItem"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch"
+                    Background="{x:Bind ColorBrush, Mode=OneWay}"
+                    RequestedTheme="{x:Bind TabTheme, Mode=OneWay}"
                     guics:DragRegion.Clickable="True"
                     >
                     <Grid>
@@ -57,7 +59,8 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition />
                             </Grid.ColumnDefinitions>
-                            <Image Source="{x:Bind Icon, Mode=OneWay}" MaxWidth="16"/>
+                            <Image Source="{x:Bind DisplayIcon, Mode=OneWay}" MaxWidth="16" MaxHeight="16"/>
+                            <FontIcon Glyph="{x:Bind IconGlyph, Mode=OneWay}" FontSize="14"/>
                             <TextBlock Grid.Column="1" Margin="7, 0, 5, 0" Text="{x:Bind Title, Mode=OneWay}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="190"/>
                         </Grid>
                         <Button Padding="2" VerticalAlignment="Center" Click="{x:Bind TabCloseClickEv}" Grid.Column="1">

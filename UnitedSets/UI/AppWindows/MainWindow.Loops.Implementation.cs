@@ -1,7 +1,6 @@
 using Microsoft.UI.Dispatching;
 using UnitedSets.Tabs;
 using System.Runtime.CompilerServices;
-using WinWrapper.Taskbar;
 using WinWrapper;
 using Win32Window = WinWrapper.Windowing.Window;
 using UnitedSets.Cells.Data;
@@ -13,24 +12,6 @@ namespace UnitedSets.UI.AppWindows;
 /// </summary>
 public sealed partial class MainWindow
 {
-    Icon lastIcon = default;
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    void UpdateWindowIcon()
-    {
-        if (SelectedTabCache?.Windows.FirstOrDefault() is { } window && WindowHoster.HostLog.IsNotResponding(window.Handle)) return;
-        var icon = SelectedTabCache?.Windows.FirstOrDefault().LargeIcon ?? default;
-        if (icon != lastIcon)
-        {
-
-            Taskbar.SetOverlayIcon(
-                Win32Window,
-                icon,
-                SelectedTabCache?.Title ?? ""
-            );
-            lastIcon = icon;
-        }
-    }
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     async Task RemoveDisposedTab()
     {
@@ -38,16 +19,6 @@ public sealed partial class MainWindow
         {
             if (Tab.IsDisposed)
                 await UIRemoveFromCollectionAsync(UnitedSetsApp.Current.Tabs, Tab);
-        }
-        foreach (var TabGroup in UnitedSetsApp.Current.HiddenTabs.CacheEnumerable())
-        {
-            foreach (var Tab in TabGroup.Tabs.CacheEnumerable())
-            {
-                if (Tab.IsDisposed)
-                    await UIRemoveFromCollectionAsync(TabGroup.Tabs, Tab);
-            }
-            if (TabGroup.Tabs.Count == 0)
-                await UIRemoveFromCollectionAsync(UnitedSetsApp.Current.HiddenTabs, TabGroup);
         }
     }
 

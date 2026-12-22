@@ -12,7 +12,7 @@ namespace UnitedSets.UI.Controls.MainArea;
             <RowDefinition Auto />
             <RowDefinition />
         </.RowDefinitions>
-        TabViewBorder = <Border MinHeight=40 PointerMoved+=`DragRegion_PointerMoved` Background=`Solid(Colors.Transparent)`>
+        TabViewBorder = <Border Height=40 PointerMoved+=`DragRegion_PointerMoved` Background=`Solid(Colors.Transparent)`>
             DragRegion = <UnitedSetsDragRegion Background=`Solid(Colors.Transparent)` StretchH StretchV>
                 <.ColumnDefinitions>
                     <ColumnDefinition Width=`LeftInset` />
@@ -20,16 +20,10 @@ namespace UnitedSets.UI.Controls.MainArea;
                     <ColumnDefinition Width=32 />
                     <ColumnDefinition Width=`RightInset` />
                 </.ColumnDefinitions>
-                TabView = <HorizontalTabs Grid.Column=1 Left CenterV
+                TabView = <HorizontalTabs Grid.Column=1 Left VerticalAlignment=Bottom
                     SelectedItem=`UnitedSetsApp.Current.SelectedTab`
                     SelectedItem=>`SelectedTabBindback`
                     @SelectionChanged+=`TabSelectionChanged?.Invoke()`
-                    TabStripHeader=<MainWindowControlButton
-                        CenterV Width=32 Height=32
-                        Margin=`new(5,0,0,0)`
-                        Style=`(Style)App.Current.Resources["ToolbarButton"]`
-                        MainWindow=`UnitedSetsApp.Current.MainWindow`
-                    />
                     TabStripFooter=<AddTabSplitButton
                         Canvas.ZIndex=8
                         Margin=`new(0,0,20,0)`

@@ -33,7 +33,6 @@ partial class UnitedSetsApp : INotifyPropertyChanged
     public MainWindow MainWindow { get; private set; } = null!;
     public DispatcherQueue DispatcherQueue { get; private set; } = null!;
     public ObservableCollection<TabBase> Tabs { get; } = [];
-    public ObservableCollection<TabGroup> HiddenTabs { get; } = [];
     public event PropertyChangedEventHandler? PropertyChanged;
     public void RegisterUnitedSetsWindow(WindowEx window) => _allWindows.Add(window);
     public void RegisterUnitedSetsWindow(MainWindow window)

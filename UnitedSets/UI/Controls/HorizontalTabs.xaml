@@ -16,7 +16,6 @@
     CanReorderTabs="True"
     BorderBrush="Transparent"
     AllowDrop="True"
-    MinHeight="42"
     HorizontalAlignment="Left"
     TabDragStarting="_TabDragStarting"
     TabDroppedOutside="_TabDroppedOutside"
@@ -30,41 +29,23 @@
         <DataTemplate x:DataType="tabs:TabBase">
             <TabViewItem
             x:Name="TabViewItem"
-            Margin="2, 0, 2, 2"
-            Background="{ThemeResource 12Brush}"
+            Background="{x:Bind ColorBrush, Mode=OneWay}"
+            RequestedTheme="{x:Bind TabTheme, Mode=OneWay}"
             Style="{ThemeResource UndockedTabViewItemStyle}"
             CloseRequested="{x:Bind TabCloseRequestedEv}"
             DoubleTapped="{x:Bind TabDoubleTapped}"
             RightTapped="{x:Bind TabRightTapped}"
             Tag="{x:Bind}"
+            AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
             PointerPressed="{x:Bind TabClickEv}"
             AllowDrop="True"
             DragOver="OnDragOverTabViewItem"
             guics:DragRegion.Clickable="True"
         >
-                <!--<VisualStateManager.VisualStateGroups>
-                <VisualStateGroup x:Name="FlashingStates">
-                    <VisualState x:Name="Flashing">
-                        <VisualState.StateTriggers>
-                            <StateTrigger IsActive="{x:Bind IsFlashing}"/>
-                        </VisualState.StateTriggers>
-                        <VisualState.Setters>
-                            <Setter Target="TabViewItem.Background" Value="Red" />
-                        </VisualState.Setters>
-                    </VisualState>
-                    <VisualState x:Name="Regular">
-                        <VisualState.StateTriggers>
-                            <StateTrigger IsActive="{x:Bind helpers:XAMLFuncs.Not(IsFlashing)}"/>
-                        </VisualState.StateTriggers>
-                        <VisualState.Setters>
-                            <Setter Target="TabViewItem.Background" Value="{ThemeResource 12Brush}" />
-                        </VisualState.Setters>
-                    </VisualState>
-                </VisualStateGroup>
-            </VisualStateManager.VisualStateGroups>-->
                 <TabViewItem.Header>
                     <StackPanel Orientation="Horizontal">
-                        <Image Source="{x:Bind Icon, Mode=OneWay}" MaxWidth="16"/>
+                        <Image Source="{x:Bind DisplayIcon, Mode=OneWay}" MaxWidth="16" MaxHeight="16"/>
+                        <FontIcon Glyph="{x:Bind IconGlyph, Mode=OneWay}" FontSize="14"/>
                         <TextBlock Margin="7, 0, 5, 0" Text="{x:Bind Title, Mode=OneWay}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="190"/>
                     </StackPanel>
                 </TabViewItem.Header>

@@ -1,4 +1,5 @@
 using UnitedSets.Cells.Data;
+using UnitedSets.Helpers;
 using UnitedSets.Tabs;
 using UnitedSets.UI.Controls.Cells;
 using WindowHoster;
@@ -31,10 +32,16 @@ public partial class TabVisualizer : TemplateControl<Grid>
         {
             HostDrag.Ended -= OnHostDragEnded;
             HostDrag.Ended += OnHostDragEnded;
+            UnitedSetsApp.Current.Tabs.CollectionChanged -= OnTabsChanged;
+            UnitedSetsApp.Current.Tabs.CollectionChanged += OnTabsChanged;
+            UnitedSetsApp.Current.MainWindow.Activated -= OnWindowActivated;
+            UnitedSetsApp.Current.MainWindow.Activated += OnWindowActivated;
         };
         Unloaded += (_, _) =>
         {
             HostDrag.Ended -= OnHostDragEnded;
+            UnitedSetsApp.Current.Tabs.CollectionChanged -= OnTabsChanged;
+            UnitedSetsApp.Current.MainWindow.Activated -= OnWindowActivated;
             ClearThumbnail();
         };
         OnTabChanged(null, Tab);
@@ -57,15 +64,54 @@ public partial class TabVisualizer : TemplateControl<Grid>
             _ => throw new System.InvalidCastException("Unknown tab type")
         };
 
-        // Windows with owner hosting get no thumbnail, so they have to follow the drag themselves
-        if (tab is WindowHostTab { RegisteredWindow: { UsesOwnerHosting: false } window })
-            window.PrepareForHostDrag();
-
         if (tab is WindowHostTab { LoadingView: not null } starting)
             starting.Started += () => DispatcherQueue.TryEnqueue(() => OnAppStarted(starting));
 
         _cachedVisuals[tab] = visual;
         return visual;
+    }
+
+    async void OnTabsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        if (e.NewItems is not null)
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                // Apps that open in the background need their place too, or they stay on the desktop
+                foreach (var tab in e.NewItems.OfType<WindowHostTab>())
+                    if (tab != Tab && UnitedSetsApp.Current.Tabs.Contains(tab))
+                        PrepareInBackground(tab);
+            });
+        if (e.OldItems is null) return;
+        // Moving a tab removes it and adds it again
+        await Task.Delay(1000);
+        foreach (var (tab, visual) in _cachedVisuals.ToArray())
+        {
+            if (tab == Tab || UnitedSetsApp.Current.Tabs.Contains(tab)) continue;
+            _cachedVisuals.Remove(tab);
+            rootElement?.Children.Remove(visual);
+        }
+    }
+
+    void PrepareInBackground(WindowHostTab tab)
+    {
+        if (rootElement is null || _cachedVisuals.ContainsKey(tab)) return;
+        PlaceBehindHost(tab);
+        var visual = GetOrCreateVisual(tab);
+        visual.Opacity = 0;
+        visual.IsHitTestVisible = false;
+        rootElement.Children.Add(visual);
+    }
+    static Task PlaceBehindHost(WindowHostTab tab)
+        => Task.Run(() => WindowAccess.PlaceBehind(tab.Window, UnitedSetsApp.Current.MainWindow.Win32Window));
+
+    // The taskbar only knows our window, but the user wants to go on in the app
+    async void OnWindowActivated(object sender, WindowActivatedEventArgs args)
+    {
+        if (args.WindowActivationState is not WindowActivationState.CodeActivated) return;
+        // A question may be about to be shown
+        await Task.Delay(100);
+        if (XamlRoot is null || VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot).Count > 0 || HostDrag.IsActive) return;
+        FocusHostedWindow();
     }
 
     // The view stays the same while the launching tab is replaced by the tab with the app, so the user sees no change
@@ -82,12 +128,10 @@ public partial class TabVisualizer : TemplateControl<Grid>
 
     async void OnAppStarted(WindowHostTab tab)
     {
+        await tab.PrepareBehindAsync();
         if (Tab != tab || tab.LoadingView is not { } view)
         {
             tab.FinishLoading();
-            // The app may have taken the focus while it was starting in the background
-            if (Tab is { } current && GetForegroundWindow() == tab.Window.Handle)
-                ActivateWindows(current);
             return;
         }
         UpdateThumbnail(tab, opacity: 0);
@@ -102,6 +146,7 @@ public partial class TabVisualizer : TemplateControl<Grid>
         if (Tab != tab) return;
         UpdateThumbnailBounds();
         ShowLoadingView(null);
+        ActivateWindows(tab);
     }
 
     void SetAllVisualsHiddenExcept(UIElement? toShow)
@@ -134,6 +179,7 @@ public partial class TabVisualizer : TemplateControl<Grid>
 
     static void ActivateWindows(TabBase tab)
     {
+        (tab as WindowHostTab)?.NoteActivatedByHost();
         foreach (var window in tab.Windows)
         {
             if (window.IsValid)
@@ -281,6 +327,7 @@ public partial class TabVisualizer : TemplateControl<Grid>
             UpdateThumbnail(newValue);
         else
             ClearThumbnail();
+        // Also while it is starting off screen, because games without focus take seconds for every step
         ActivateWindows(newValue);
     }
 }

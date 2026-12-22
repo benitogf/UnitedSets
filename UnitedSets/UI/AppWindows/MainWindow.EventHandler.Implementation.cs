@@ -19,23 +19,6 @@ namespace UnitedSets.UI.AppWindows;
 public sealed partial class MainWindow
 {
     bool _shutdownStarted;
-    [RelayCommand]
-    public async Task ExportData()
-    {
-        var res = await ExportImportInputPage.ShowExportImport(true, this);
-        if (res == null)
-            return;
-        UnitedSetsApp.Current.Configuration.PersistantService.ExportSettings(res.FullFilename!, res.OnlyExportNonDefault);
-    }
-    [CommunityToolkit.Mvvm.Input.RelayCommand]
-    public async Task ImportData()
-    {
-        var res = await ExportImportInputPage.ShowExportImport(false, this);
-        if (res == null)
-            return;
-        await UnitedSetsApp.Current.Configuration.PersistantService.ImportSettings(res.FullFilename!);
-    }
-
     private partial void OnDropOverCell(EmptyCell cell, nint hwnd)
     {
         var window = WindowEx.FromWindowHandle(hwnd);
@@ -92,7 +75,7 @@ public sealed partial class MainWindow
     private partial void OnWindowClosing(AppWindowClosingEventArgs e)
     {
         e.Cancel = true;//as we will just exit if we want to actually close
-        var tabCount = UnitedSetsApp.Current.Tabs.Count + UnitedSetsApp.Current.HiddenTabs.Sum(x => x.Tabs.Count);
+        var tabCount = UnitedSetsApp.Current.Tabs.Count;
         if (tabCount > 0 && Settings.CloseTabBehavior.Value is Mvvm.Services.CloseTabBehaviors.CloseWindow)
         {
             // When closed from the taskbar, the hosted app is still in front and would cover the question
@@ -123,10 +106,7 @@ public sealed partial class MainWindow
         _shutdownStarted = true;
         SaveWindowSize();
         ClosingFlyout.Hide();
-        var tabs = UnitedSetsApp.Current.Tabs
-            .Concat(UnitedSetsApp.Current.HiddenTabs.SelectMany(x => x.Tabs))
-            .Distinct()
-            .ToArray();
+        var tabs = UnitedSetsApp.Current.Tabs.ToArray();
         switch (closeMode)
         {
             case UnitedSetsCloseMode.ReleaseWindow:
@@ -137,7 +117,6 @@ public sealed partial class MainWindow
                     Task.Delay(5000)
                 );
                 UnitedSetsApp.Current.Tabs.Clear();
-                UnitedSetsApp.Current.HiddenTabs.Clear();
                 await UnitedSetsApp.Current.Suicide();
                 return;
             case UnitedSetsCloseMode.CloseWindow:

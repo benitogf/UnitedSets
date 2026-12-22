@@ -33,13 +33,6 @@ namespace UnitedSets.UI.Controls.MainArea;
                     Style=`(Style)App.Current.Resources["CaptionTextBlockStyle"]` 
                 />
             </HStack>
-            <HStack CenterV Grid.Column=3>
-                <MainWindowControlButton
-                    CenterV
-                    Style=`(Style)App.Current.Resources["ToolbarButton"]`
-                    MainWindow=`UnitedSetsApp.Current.MainWindow`
-                />
-            </HStack>
         </UnitedSetsDragRegion>
         <OrientedStack Grid.Row=1 Orientation=Horizontal StretchH>
             <VerticalTabs StretchH StretchV OrientedStack_Length=`new GridLength(250)`

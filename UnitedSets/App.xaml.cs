@@ -78,7 +78,11 @@ public partial class App : Application
 #if !DEBUG
     private static void OnUnobservedException(object? sender, UnobservedTaskExceptionEventArgs e) => e.SetObserved();
 
-    private static void OnUnhandledException(object? sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e) => e.Handled = true;
+    private static void OnUnhandledException(object? sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
+    {
+        WindowHoster.HostLog.Write("error", (e.Exception?.ToString() ?? e.Message).ReplaceLineEndings(" | "));
+        e.Handled = true;
+    }
 
     private void CurrentDomain_FirstChanceException(object? sender, FirstChanceExceptionEventArgs e)
     {

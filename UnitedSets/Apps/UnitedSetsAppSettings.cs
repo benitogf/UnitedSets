@@ -310,12 +310,28 @@ static class BackdropHelper
     public static Microsoft.UI.Xaml.Media.SystemBackdrop GetSystemBackdrop(this USBackdrop backdrop)
         => backdrop switch
         {
-            USBackdrop.Acrylic => new InfiniteSystemBackdrop<DesktopAcrylicController>(),
+            USBackdrop.Acrylic => new InfiniteSystemBackdrop<DesktopAcrylicController>(MakeTranslucent),
             USBackdrop.Mica => new InfiniteSystemBackdrop<MicaController>(),
             USBackdrop.Tabbed => new InfiniteSystemBackdrop<MicaController>(x => x.Kind = MicaKind.BaseAlt),
             USBackdrop.Transparent => new WinUIEx.TransparentTintBackdrop(),
             _ => throw new ArgumentOutOfRangeException(nameof(backdrop))
         };
+
+    static void MakeTranslucent(DesktopAcrylicController controller)
+    {
+        controller.Kind = DesktopAcrylicKind.Thin;
+        var isDark = UnitedSetsApp.Current.Settings.Theme.Value switch
+        {
+            ElementTheme.Dark => true,
+            ElementTheme.Light => false,
+            _ => Application.Current.RequestedTheme is ApplicationTheme.Dark
+        };
+        if (!isDark) return;
+        // The default is so gray that hardly anything shows through
+        controller.TintColor = Color.FromArgb(255, 38, 38, 38);
+        controller.TintOpacity = 0.3f;
+        controller.LuminosityOpacity = 0.6f;
+    }
 }
 
 

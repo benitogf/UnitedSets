@@ -6,7 +6,7 @@ namespace WindowHoster;
 /// </summary>
 /// <remarks>
 /// Moving another app's window waits until that app handles its messages. Some games do that only once per
-/// second while unfocused, so they can not follow a drag. They are made transparent instead, which does not
+/// second while unfocused, so they can not follow a drag. They are moved off screen instead, which does not
 /// wait, while the host shows their live thumbnail. The real window is placed once, when the drag ends.
 /// </remarks>
 public static class HostDrag

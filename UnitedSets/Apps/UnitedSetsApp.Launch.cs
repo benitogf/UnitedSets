@@ -33,13 +33,20 @@ partial class UnitedSetsApp
             OpenAddTabDialog();
     }
 
-    public async void LaunchAsTab(LaunchProfile profile)
+    public void LaunchAsTab(LaunchProfile profile)
     {
         var launching = new LaunchingTab(profile);
         Tabs.Add(launching);
         SelectedTab = launching;
+        _ = LaunchAsync(profile, launching);
+    }
+
+    /// <param name="launching">Already one of the tabs. The app takes its place.</param>
+    async Task LaunchAsync(LaunchProfile profile, LaunchingTab launching)
+    {
         try
         {
+            launching.LoadingView.Start();
             using var colors = DesktopColorGuard.BeginLaunch();
             using var finder = new LaunchedWindowFinder();
             using var process = CoveredLauncher.Start(
@@ -50,6 +57,7 @@ partial class UnitedSetsApp
                 cover: MainWindow.Win32Window
             );
             HostLog.Write("launch", $"started {Path.GetFileName(profile.Executable)} pid={process.Id}");
+            _ = KeepFocusInCurrentAppAsync((uint)process.Id, launching);
             LaunchedWindowFinder.Result found = default;
             try
             {
@@ -69,12 +77,9 @@ partial class UnitedSetsApp
                 return;
             }
             var window = WindowEx.FromWindowHandle(found.Window);
-            if (WindowHostTab.Create(window, found.Concealed ? launching : null) is not { } tab)
+            if (WindowHostTab.Create(window, launching, found.Concealed) is not { } tab)
             {
-                if (found.Concealed)
-                    RegisteredWindow.UndoConceal(window);
-                else
-                    RegisteredWindow.EnsureOnScreen(window);
+                RegisteredWindow.UndoConceal(window);
                 return;
             }
             // Replaced in place, so the tab does not seem to close and open again
@@ -94,6 +99,21 @@ partial class UnitedSetsApp
         finally
         {
             launching.Remove();
+        }
+    }
+
+    // Apps take the focus while they start, even when the user is busy in another tab
+    async Task KeepFocusInCurrentAppAsync(uint processId, LaunchingTab launching)
+    {
+        while (Tabs.FirstOrDefault(x => x.LoadingView == launching.LoadingView) is { } starting)
+        {
+            if (SelectedTab != starting && SelectedTab is WindowHostTab { LoadingView: null } current &&
+                WindowEx.ForegroundWindow is var foreground && foreground.IsValid && foreground.OwnerProcess.Id == processId)
+            {
+                var givenBack = WindowAccess.TakeFocusFor(current.Window);
+                HostLog.Write("tab", $"pid={processId} took the focus while starting, given back={givenBack}");
+            }
+            await Task.Delay(100);
         }
     }
 

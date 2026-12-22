@@ -37,6 +37,7 @@ public sealed partial class LaunchProfilesEditor : UserControl
         UpdateChoices();
     }
 
+    void Appearance_Changed() => saveTimer.Start();
     void Profile_TextChanged(object sender, TextChangedEventArgs e) => saveTimer.Start();
 
     void DefaultChoice_SelectionChanged(object sender, SelectionChangedEventArgs e)

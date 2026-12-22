@@ -47,10 +47,10 @@ public partial class USConfig : SavedInstanceData
             Tabs = [],
             Design = new()
             {
-                BorderCorner = new(15, 5, 15, 5),
+                BorderCorner = new(0),
                 BorderGradiant1 = "#9987C7FF",
                 BorderGradiant2 = "#9900008B",
-                BorderThickness = new(10),
+                BorderThickness = new(0),
                 MainMargin = new(8, 0, 8, 8),
                 PrimaryBackgroundLightTheme = "#DDFFFFFF",
                 PrimaryBackgroundDarkTheme = "#DD000000",
@@ -59,7 +59,7 @@ public partial class USConfig : SavedInstanceData
                 UseTranslucentWindow = true,
                 Theme = ElementTheme.Default,
                 UseDXBorderTransparency = true,
-                Backdrop = USBackdrop.Mica
+                Backdrop = USBackdrop.Acrylic
             },
             DragAnywhere = true,
             CloseTabBehaviors = CloseTabBehaviors.CloseWindow,

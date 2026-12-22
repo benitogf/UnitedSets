@@ -47,7 +47,6 @@
     </Target>
     <ItemGroup>
         <None Remove="Assets\OOBE\1.png" />
-        <None Remove="UI\AppWindows\FloatingTaskbar.xaml" />
         <None Remove="UI\AppWindows\NewWindow.xaml" />
         <None Remove="AddTabFlyout.xaml" />
         <None Remove="Controls\CellVisualizer.xaml" />
@@ -104,11 +103,6 @@
         <ProjectReference Include="..\Cube.UI\Cube.UI.csproj" />
         <ProjectReference Include="..\UnitedSets.WinFormss\UnitedSets.WinForms.csproj" />
         <ProjectReference Include="..\WindowHoster\WindowHoster.csproj" />
-    </ItemGroup>
-    <ItemGroup>
-        <Page Update="UI\AppWindows\FloatingTaskbar.xaml">
-            <Generator>MSBuild:Compile</Generator>
-        </Page>
     </ItemGroup>
     <PropertyGroup Condition="'$(DisableHasPackageAndPublishMenuAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
         <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>

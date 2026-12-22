@@ -14,8 +14,6 @@ public sealed partial class MainWindow
     private void OnUIThreadTimerLoop() => CacheValue();
     private async void OnDifferentThreadLoop()
     {
-        UpdateWindowIcon();
-
         HasOwnerUpdate();
 
         BringUWPWindowUp();
