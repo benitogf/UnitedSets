@@ -9,6 +9,11 @@ public partial class UnitedSetsDragRegion : Grid
     public UnitedSetsDragRegion()
     {
         SizeChanged += DragRegion_SizeChanged;
+        LayoutUpdated += DragRegion_LayoutUpdated;
+        settleTimer = DispatcherQueue.CreateTimer();
+        settleTimer.Interval = TimeSpan.FromMilliseconds(400);
+        settleTimer.IsRepeating = false;
+        settleTimer.Tick += (_, _) => UpdateRegion();
         Loaded += DragRegion_Loaded;
         Unloaded += DragRegion_Unloaded;
     }
@@ -83,6 +88,22 @@ public partial class UnitedSetsDragRegion : Grid
         UpdateRegion();
     }
 
+    readonly Microsoft.UI.Dispatching.DispatcherQueueTimer settleTimer;
+    List<RectInt32> lastPassthrough = [];
+    // Tabs come, go and change size without changing the size of this element.
+    // Clicks on a tab that is missing from the regions would drag the window instead.
+    private void DragRegion_LayoutUpdated(object? sender, object e)
+    {
+        if (current is null || XamlRoot is null) return;
+        List<RectInt32> passthrough = [];
+        try { GetClickableRectangles(this, this, passthrough, []); }
+        catch (ArgumentException) { return; } // An element is just being removed
+        if (passthrough.SequenceEqual(lastPassthrough)) return;
+        UpdateRegion();
+        // Elements can still be moving to their place, which does not update the layout
+        settleTimer.Start();
+    }
+
     InputNonClientPointerSource? current;
     public void UpdateRegion()
     {
@@ -94,6 +115,7 @@ public partial class UnitedSetsDragRegion : Grid
             List<RectInt32> passthrough = [];
             List<(RectInt32, NonClientRegionKind)> custom = [];
             GetClickableRectangles(this, this, passthrough, custom);
+            lastPassthrough = passthrough;
             current?.SetRegionRects(NonClientRegionKind.Passthrough, passthrough.ToArray());
             foreach (var (rect, kind) in custom)
                 current?.SetRegionRects(kind, new RectInt32[] { rect });

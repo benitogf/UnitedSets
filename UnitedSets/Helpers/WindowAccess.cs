@@ -11,6 +11,16 @@ static partial class WindowAccess
         => !SetWindowPos(window.Handle, 0, 0, 0, 0, 0, NoChange)
         && Marshal.GetLastPInvokeError() == ERROR_ACCESS_DENIED;
 
+    /// <summary>
+    /// Moves one of our windows directly behind another one, without activating it.
+    /// </summary>
+    public static void PlaceBehind(WindowEx window, WindowEx front)
+    {
+        if (window.IsMinimized || CoveredLauncher.IsCovering) return;
+        // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+        _ = SetWindowPos(window.Handle, front.Handle, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+    }
+
     const int ERROR_ACCESS_DENIED = 5;
     // SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS
     const uint NoChange = 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x4000;

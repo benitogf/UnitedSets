@@ -14,6 +14,8 @@ partial class TabBase
     public virtual IEnumerable<RegisteredWindow> HostedWindows => [];
     /// <summary>Shown over the tab while its app is starting.</summary>
     public virtual LoadingView? LoadingView => null;
+    /// <summary>Ends an app that is still starting. There is nothing to lose yet, so it is not asked to close.</summary>
+    public virtual Task CancelStartAsync() => TryCloseAsync();
     //public abstract bool Selected { get; set; }
     public abstract bool IsDisposed { get; }
     

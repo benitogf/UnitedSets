@@ -14,6 +14,7 @@ sealed partial class LaunchedWindowFinder : IDisposable
 {
     static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
     static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
+    static readonly TimeSpan LaunchTimeout = TimeSpan.FromSeconds(5);
     static readonly TimeSpan ConcealTimeout = TimeSpan.FromSeconds(10);
     // A window has to stay this long, so it is not one that only flashes during startup
     static readonly TimeSpan MinimumWindowAge = TimeSpan.FromMilliseconds(300);
@@ -25,6 +26,13 @@ sealed partial class LaunchedWindowFinder : IDisposable
     readonly WindowEx cover;
     uint hookThreadId;
     volatile bool disposed;
+    int staysInFront;
+    bool StopStayingInFront()
+    {
+        if (Interlocked.Exchange(ref staysInFront, 0) == 0) return false;
+        CoveredLauncher.Uncover(cover);
+        return true;
+    }
 
     /// <summary>
     /// Create this before starting the process, so no window is missed.
@@ -33,6 +41,12 @@ sealed partial class LaunchedWindowFinder : IDisposable
     public LaunchedWindowFinder(WindowEx cover)
     {
         this.cover = cover;
+        // Already now, because Windows can refuse it once the new app has become the active one
+        if (WindowEx.ForegroundWindow == cover)
+        {
+            staysInFront = 1;
+            CoveredLauncher.Cover(cover);
+        }
         using var ready = new ManualResetEventSlim();
         new Thread(() => WatchNewWindows(ready)) { IsBackground = true, Name = "Launched Window Watcher" }.Start();
         ready.Wait();
@@ -77,6 +91,7 @@ sealed partial class LaunchedWindowFinder : IDisposable
     {
         if (disposed) return;
         disposed = true;
+        StopStayingInFront();
         launched.TrySetCanceled();
         const uint WM_QUIT = 0x0012;
         PostThreadMessage(hookThreadId, WM_QUIT, 0, 0);
@@ -94,39 +109,65 @@ sealed partial class LaunchedWindowFinder : IDisposable
 
     void WatchNewWindows(ManualResetEventSlim ready)
     {
-        const uint EVENT_OBJECT_CREATE = 0x8000, EVENT_OBJECT_SHOW = 0x8002;
+        const uint EVENT_SYSTEM_FOREGROUND = 0x0003, EVENT_OBJECT_CREATE = 0x8000, EVENT_OBJECT_SHOW = 0x8002;
         hookThreadId = GetCurrentThreadId();
-        WinEventProc callback = (_, _, window, idObject, idChild, _, _) =>
+        WinEventProc callback = (_, eventType, window, idObject, idChild, _, _) =>
         {
             if (disposed || idObject != 0 || idChild != 0) return;
             _ = GetWindowThreadProcessId(window, out var processId);
             if (existingProcesses.Contains(processId) || concealed.ContainsKey(window) || !CanBeMainWindow(window)) return;
-            // It waits for the app to handle messages, which must not delay noticing the next window
-            concealed.TryAdd(window, Task.Run(() => ConcealAsync(window, processId)));
+            // Many apps create helper windows that they never show
+            var looksLikeMainWindow = LooksLikeMainWindow(window);
+            if (eventType != EVENT_OBJECT_SHOW && !looksLikeMainWindow) return;
+            if (disposed || !WaitForLaunch(out var rootId) || !GetFamily(rootId, out _).Contains(processId)) return;
+
+            // Waits until the app handles messages, so it gets its own thread. Several starting apps would
+            // otherwise use up the thread pool, and everything else would wait for them.
+            var concealing = Task.Factory.StartNew(() => Conceal(window), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            concealed[window] = concealing;
+            if (!looksLikeMainWindow) return;
+            // Right here, because it can be visible within milliseconds
+            CoveredLauncher.Cover(cover);
+            _ = UncoverAfterAsync(concealing);
+        };
+        WinEventProc foregroundCallback = (_, _, window, _, _, _, _) =>
+        {
+            _ = GetWindowThreadProcessId(window, out var processId);
+            // The user went to another app, which we must not cover
+            if (processId != Environment.ProcessId && existingProcesses.Contains(processId) && StopStayingInFront())
+                // Otherwise we would stay above it as the topmost of the normal windows
+                WindowAccess.PlaceBehind(cover, WindowEx.FromWindowHandle(window));
         };
         var hook = SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_SHOW, 0, callback, 0, 0, 0);
+        var foregroundHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, 0, foregroundCallback, 0, 0, 0);
         ready.Set();
         while (GetMessage(out _, 0, 0, 0) > 0) { }
         _ = UnhookWinEvent(hook);
+        _ = UnhookWinEvent(foregroundHook);
         GC.KeepAlive(callback);
+        GC.KeepAlive(foregroundCallback);
     }
 
-    async Task<bool> ConcealAsync(nint window, uint processId)
+    bool WaitForLaunch(out uint processId)
+    {
+        processId = 0;
+        // Waiting on the task itself would throw when the launch failed
+        if (Task.WaitAny([launched.Task], LaunchTimeout) != 0 || !launched.Task.IsCompletedSuccessfully) return false;
+        processId = launched.Task.Result;
+        return true;
+    }
+
+    async Task UncoverAfterAsync(Task concealing)
+    {
+        await Task.WhenAny(concealing, Task.Delay(ConcealTimeout));
+        CoveredLauncher.Uncover(cover);
+    }
+
+    static bool Conceal(nint window)
     {
         var start = Stopwatch.GetTimestamp();
-        if (!GetFamily(await launched.Task, out _).Contains(processId)) return false;
         var wasVisible = IsWindowVisible(window);
-        var needsCover = LooksLikeMainWindow(window);
-        if (needsCover) CoveredLauncher.Cover(cover);
-        bool success;
-        try
-        {
-            success = RegisteredWindow.Conceal(WindowEx.FromWindowHandle(window));
-        }
-        finally
-        {
-            if (needsCover) CoveredLauncher.Uncover(cover);
-        }
+        var success = RegisteredWindow.Conceal(WindowEx.FromWindowHandle(window));
         if (success)
             HostLog.Write("launch", $"concealed window=0x{window:X} class={GetClassName(window)} took={Stopwatch.GetElapsedTime(start).TotalMilliseconds:F0}ms visible before={wasVisible} after={IsWindowVisible(window)}");
         return success;

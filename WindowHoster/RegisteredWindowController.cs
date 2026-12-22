@@ -30,29 +30,10 @@ public partial class RegisteredWindowController
         try
         {
             var window = self.Window;
-            Point windowOffset;
-            unsafe
-            {
-                _ = PInvoke.MapWindowPoints(
-                    (HWND)Parent.Handle,
-                    default,
-                    &windowOffset,
-                    1
-                );
-            }
-            var rasterizationScale = self.Window.CurrentDisplay.ScaleFactor / 100d;
-            var requestedRect = RectToScreen(ContainerRectangle, windowOffset, rasterizationScale);
-            if (requestedRect.Width <= 0 || requestedRect.Height <= 0) return;
+            if (!TryGetRequestedRect(out var requestedRect)) return;
             if (self.Properties.ActivateCrop)
             {
                 var cropRegion = self.Properties.CropRegion;
-                requestedRect = requestedRect with
-                {
-                    X = requestedRect.X - cropRegion.Left,
-                    Y = requestedRect.Y - cropRegion.Top,
-                    Width = requestedRect.Width + cropRegion.Left + cropRegion.Right,
-                    Height = requestedRect.Height + cropRegion.Top + cropRegion.Bottom
-                };
                 var currentBounds = window.Bounds;
                 if (self.Properties.ForceInvalidateCrop || currentBounds != requestedRect)
                 {
@@ -87,8 +68,42 @@ public partial class RegisteredWindowController
             lock (dragLock)
                 // A new drag can start while the window was still being placed
                 if (!hiddenForDrag)
-                    self.SetTransparent(false);
+                {
+                    // It can also be over already. Then the window is at an outdated place and has to move again first.
+                    if (TryGetRequestedRect(out var latestRect) && latestRect != LatestRequestedRect)
+                        UpdatePosition();
+                    else
+                        self.SetTransparent(false);
+                }
         }
+    }
+    bool TryGetRequestedRect(out Rectangle requestedRect)
+    {
+        Point windowOffset;
+        unsafe
+        {
+            _ = PInvoke.MapWindowPoints(
+                (HWND)Parent.Handle,
+                default,
+                &windowOffset,
+                1
+            );
+        }
+        var rasterizationScale = self.Window.CurrentDisplay.ScaleFactor / 100d;
+        requestedRect = RectToScreen(ContainerRectangle, windowOffset, rasterizationScale);
+        if (requestedRect.Width <= 0 || requestedRect.Height <= 0) return false;
+        if (self.Properties.ActivateCrop)
+        {
+            var cropRegion = self.Properties.CropRegion;
+            requestedRect = requestedRect with
+            {
+                X = requestedRect.X - cropRegion.Left,
+                Y = requestedRect.Y - cropRegion.Top,
+                Width = requestedRect.Width + cropRegion.Left + cropRegion.Right,
+                Height = requestedRect.Height + cropRegion.Top + cropRegion.Bottom
+            };
+        }
+        return true;
     }
     readonly object dragLock = new();
     volatile bool hiddenForDrag;

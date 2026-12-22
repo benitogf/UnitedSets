@@ -13,7 +13,9 @@ static unsafe partial class CoveredLauncher
 {
     const int Margin = 8;
     static readonly Lock CoverLock = new();
-    static int coverCount;
+    static volatile int coverCount;
+    /// <summary>Whether our window has to stay in front right now.</summary>
+    public static bool IsCovering => coverCount > 0;
 
     /// <exception cref="Win32Exception">The app could not be started.</exception>
     public static Process Start(string executable, string arguments, string workingDirectory, WindowEx cover)
@@ -47,8 +49,11 @@ static unsafe partial class CoveredLauncher
     public static void Cover(WindowEx cover)
     {
         lock (CoverLock)
-            if (coverCount++ == 0)
-                SetLayer(cover, HWND_TOPMOST);
+        {
+            coverCount++;
+            // Every time, because activating a hosted window moves ours behind it
+            SetLayer(cover, HWND_TOPMOST);
+        }
     }
     public static void Uncover(WindowEx cover)
     {
@@ -65,8 +70,25 @@ static unsafe partial class CoveredLauncher
         Uncover(window);
     }
     static void SetLayer(WindowEx window, nint layer)
-        // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
-        => _ = SetWindowPos(window.Handle, layer, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+    {
+        var clock = Stopwatch.StartNew();
+        var shouldBeTopmost = layer == HWND_TOPMOST;
+        var attempts = 0;
+        bool applied;
+        do
+        {
+            if (attempts++ > 0) Thread.Sleep(2);
+            // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+            _ = SetWindowPos(window.Handle, layer, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+            // Windows can report success without doing it when we are not the active app
+            applied = (GetWindowLong(window.Handle, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0 == shouldBeTopmost;
+        } while (!applied && clock.Elapsed < LayerTimeout);
+        if (attempts > 1)
+            WindowHoster.HostLog.Write("launch", $"cover in front={shouldBeTopmost} applied={applied} attempts={attempts} took={clock.ElapsedMilliseconds}ms");
+    }
+    static readonly TimeSpan LayerTimeout = TimeSpan.FromMilliseconds(30);
+    const int GWL_EXSTYLE = -20;
+    const int WS_EX_TOPMOST = 0x8;
 
     const nint HWND_TOPMOST = -1, HWND_NOTOPMOST = -2;
 
@@ -115,6 +137,9 @@ static unsafe partial class CoveredLauncher
     [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool CloseHandle(nint handle);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    private static partial int GetWindowLong(nint window, int index);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

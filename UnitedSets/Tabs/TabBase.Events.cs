@@ -16,9 +16,9 @@ partial class TabBase
         if (Settings.CloseTabBehavior.Value is CloseTabBehaviors.CloseWindow)
         {
             // Nothing is lost yet, and an app that starts takes the focus, which would dismiss the question
-            if (this is LaunchingTab)
+            if (LoadingView is not null)
             {
-                _ = TryCloseAsync();
+                _ = CancelStartAsync();
                 return;
             }
             // The tab goes away once the app has closed, which it may refuse, for example to ask about unsaved work

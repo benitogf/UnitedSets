@@ -31,12 +31,24 @@ public partial class WindowHostTab : TabBase
     {
         UIDispatcher.TryEnqueue(() =>
         {
+            // Activating the app only brings its own window to the front, not ours around it
+            WindowAccess.PlaceBehind(UnitedSetsApp.Current.MainWindow.Win32Window, Window);
             if (UnitedSetsApp.Current.SelectedTab == this) return;
             HostLog.Write("tab", $"hwnd=0x{Window.Handle:X} became the active window, selecting its tab");
             UnitedSetsApp.Current.SelectedTab = this;
         });
     }
 
+    public override Task CancelStartAsync()
+    {
+        HostLog.Write("launch", $"window=0x{Window.Handle:X} cancelled while starting");
+        try { Window.OwnerProcess.GetDotNetProcess.Kill(); }
+        catch (Exception e) { HostLog.Write("launch", $"could not end it: {e.Message}"); }
+        DoRemoveTab();
+        return Task.CompletedTask;
+    }
+
+    LaunchingTab? launchedFrom;
     LoadingView? loadingView;
     public override LoadingView? LoadingView => loadingView;
     /// <summary>
@@ -59,8 +71,8 @@ public partial class WindowHostTab : TabBase
         RegisteredWindow.Reveal();
     }
 
-    /// <param name="loadingView">Shown until the app has started. The window has to be concealed.</param>
-    public static WindowHostTab? Create(WindowEx newWindow, LoadingView? loadingView = null)
+    /// <param name="launching">The tab to take over from when the app has started. The window has to be concealed.</param>
+    public static WindowHostTab? Create(WindowEx newWindow, LaunchingTab? launching = null)
     {
         if (!newWindow.IsValid)
             return null;
@@ -84,14 +96,16 @@ public partial class WindowHostTab : TabBase
             return null;
         }
         using var _ = HostLog.Measure("Add window", newWindow.Handle);
-        var registeredWindow = PostProcessingRegisteredWindow.Register(newWindow, concealed: loadingView is not null);
+        var registeredWindow = PostProcessingRegisteredWindow.Register(newWindow, concealed: launching is not null);
         if (registeredWindow is null)
             return null;
         var tab = new WindowHostTab(registeredWindow, UnitedSetsApp.Current.DispatcherQueue, newWindow, Constants.IsAltTabVisible)
         {
-            loadingView = loadingView
+            loadingView = launching?.LoadingView,
+            launchedFrom = launching,
+            _IconBmpImg = launching?.Icon
         };
-        if (loadingView is not null)
+        if (launching is not null)
             tab.RevealWhenStarted();
         return tab;
     }
@@ -105,6 +119,7 @@ public partial class WindowHostTab : TabBase
             var oldIcon = _BitmapIcon;
             _IconBmpImg = await icon.ToXAMLBitmapImageAsync();
             _BitmapIcon = icon;
+            launchedFrom?.RememberIcon(_IconBmpImg);
             OnIconChanged();
             oldIcon?.Dispose();
         }

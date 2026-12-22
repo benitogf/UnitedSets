@@ -35,7 +35,7 @@ partial class UnitedSetsApp
 
     public async void LaunchAsTab(LaunchProfile profile)
     {
-        var launching = new LaunchingTab(profile.Name);
+        var launching = new LaunchingTab(profile);
         Tabs.Add(launching);
         SelectedTab = launching;
         try
@@ -69,14 +69,15 @@ partial class UnitedSetsApp
                 return;
             }
             var window = WindowEx.FromWindowHandle(found.Window);
-            if (WindowHostTab.Create(window, found.Concealed ? launching.LoadingView : null) is not { } tab)
+            if (WindowHostTab.Create(window, found.Concealed ? launching : null) is not { } tab)
             {
                 if (found.Concealed)
                     RegisteredWindow.UndoConceal(window);
                 return;
             }
+            // Replaced in place, so the tab does not seem to close and open again
             var wasSelected = SelectedTab == launching;
-            Tabs.Insert(Tabs.IndexOf(launching) + 1, tab);
+            Tabs[Tabs.IndexOf(launching)] = tab;
             if (wasSelected)
                 SelectedTab = tab;
         }

@@ -18,6 +18,9 @@ public partial class TabVisualizer : TemplateControl<Grid>
     protected override void Initialize(Grid rootElement)
     {
         this.rootElement = rootElement;
+        // When our window is in front of the app, the user sees and clicks its thumbnail
+        rootElement.Background = new SolidColorBrush(Colors.Transparent);
+        rootElement.PointerPressed += (_, _) => FocusHostedWindow();
         SizeChanged += (_, _) =>
         {
             UpdateThumbnailBounds();

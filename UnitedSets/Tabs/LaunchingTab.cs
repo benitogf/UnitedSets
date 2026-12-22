@@ -3,14 +3,17 @@ using System.Threading;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Media.Imaging;
 using UnitedSets.Apps;
+using UnitedSets.Configurations;
+using UnitedSets.Helpers;
 
 namespace UnitedSets.Tabs;
 
 /// <summary>
 /// Takes the place of an app that was started from United Sets until its window is found.
 /// </summary>
-public partial class LaunchingTab(string name) : TabBase(Constants.IsAltTabVisible)
+public partial class LaunchingTab : TabBase
 {
+    readonly string name;
     readonly CancellationTokenSource cancellation = new();
     bool isDisposed;
 
@@ -19,9 +22,44 @@ public partial class LaunchingTab(string name) : TabBase(Constants.IsAltTabVisib
     /// <summary>Whether the app should be ended too, instead of only being let go.</summary>
     public bool ShouldEndApp { get; private set; }
 
-    public override LoadingView? LoadingView { get; } = new(name);
+    public override LoadingView? LoadingView { get; }
     protected override Bitmap? BitmapIcon => null;
-    public override BitmapImage? Icon => null;
+    BitmapImage? icon;
+    public override BitmapImage? Icon => icon;
+
+    public LaunchingTab(LaunchProfile profile) : base(Constants.IsAltTabVisible)
+    {
+        name = profile.Name;
+        LoadingView = new(name);
+        executable = profile.Executable;
+        LoadIcon();
+    }
+    static readonly Dictionary<string, BitmapImage> knownIcons = new(StringComparer.OrdinalIgnoreCase);
+    readonly string executable;
+    /// <summary>
+    /// The icon of the window can differ from the one of the program. Using it from the start avoids a change later.
+    /// </summary>
+    public void RememberIcon(BitmapImage windowIcon) => knownIcons[executable] = windowIcon;
+
+    async void LoadIcon()
+    {
+        if (knownIcons.TryGetValue(executable, out icon)) return;
+        try
+        {
+            using var bitmap = await Task.Run(() =>
+            {
+                using var exeIcon = System.Drawing.Icon.ExtractAssociatedIcon(executable);
+                return exeIcon?.ToBitmap();
+            });
+            if (bitmap is null) return;
+            icon = await bitmap.ToXAMLBitmapImageAsync();
+            OnIconChanged();
+        }
+        catch (Exception e) when (e is System.IO.IOException or ArgumentException or COMException)
+        {
+            // Only decoration. The app shows its own icon later.
+        }
+    }
     public override string DefaultTitle => name;
     public override IEnumerable<WindowEx> Windows => Enumerable.Repeat(default(WindowEx), 0);
     public override bool IsDisposed => isDisposed;
