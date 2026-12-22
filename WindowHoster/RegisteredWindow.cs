@@ -40,12 +40,16 @@ public partial class RegisteredWindow : INotifyPropertyChanged
     [AutoNotifyProperty(SetVisibility = GeneratorVisibility.Private, OnChanged = nameof(CompatablityModeChanged))]
     CompatablityMode _CompatablityMode;
 
-    private RegisteredWindow(Window WindowToHost, bool shouldBeHidden = false)
+    private RegisteredWindow(Window WindowToHost, bool shouldBeHidden, bool concealed)
     {
+        this.concealed = canBeTransparent = concealed;
         if (WindowToHost.IsMaximized)
             _ = ShowWindowAsync(WindowToHost.Handle, /* SW_RESTORE */ 9);
 
         InitalStylingState = WindowStylingState.GetCurrentState(WindowToHost);
+        if (concealed)
+            // We added this style, so it is not part of what has to be restored
+            InitalStylingState = InitalStylingState with { ExStyles = InitalStylingState.ExStyles & ~LayeredStyle };
         InitalOwner = WindowToHost.Owner;
 
         Window = WindowToHost;
@@ -57,7 +61,11 @@ public partial class RegisteredWindow : INotifyPropertyChanged
             Window.Handle,
             WinEventTypes.ObjectDestroyed,
             Window.OwnerProcess.Id == Process.Current.Id,
-            delegate { Closed?.Invoke(); }
+            delegate
+            {
+                HostLog.WindowRemoved(WindowToHost.Handle, "closed");
+                Closed?.Invoke();
+            }
         );
         if (!CompatablityMode.NoMoving)
             registeredPosSizeChangedEvent = WinEvents.Register(
@@ -74,18 +82,26 @@ public partial class RegisteredWindow : INotifyPropertyChanged
                     if (Window.Bounds == cachedLatestRequestedRect)
                         // same position
                         return;
+                    if (IsConcealed)
+                    {
+                        // The user can not see it, so the app is still arranging its own window
+                        controller.UpdatePosition();
+                        return;
+                    }
                     if (ShouldWindowBeDetachOnUserMove(Window))
                         // wait for 200 millisecond, this is basically to ensure that the user
                         // has actually initiated the action and not some automated program
                         // that wants to take the window and ended up returning it back to the same positon
                         await Task.Delay(200).ContinueWith(x =>
                         {
-                            if (Window.Bounds == cachedLatestRequestedRect)
+                            var bounds = Window.Bounds;
+                            if (controller.Updating || bounds == cachedLatestRequestedRect || bounds == controller.LatestRequestedRect)
                                 // same position or current controller is doing the update
                                 return;
                             if (ShouldWindowBeDetachOnUserMove(Window))
                                 controller.DispatcherQueue.TryEnqueue(delegate
                                 {
+                                    HostLog.Write("window", $"hwnd=0x{Window.Handle:X} moved to {bounds}, expected {controller.LatestRequestedRect}, releasing it");
                                     Detach();
                                 });
                         });
@@ -97,7 +113,7 @@ public partial class RegisteredWindow : INotifyPropertyChanged
             Window.OwnerProcess.Id == Process.Current.Id,
             delegate
             {
-                if (CurrentController is null || !CurrentController.Updating)
+                if (!IsConcealed && (CurrentController is null || !CurrentController.Updating))
                 {
                     ShownByUser?.Invoke();
                 }
@@ -107,14 +123,120 @@ public partial class RegisteredWindow : INotifyPropertyChanged
             Window.Handle,
             WinEventTypes.Foreground,
             Window.OwnerProcess.Id == Process.Current.Id,
-            delegate { ShownByUser?.Invoke(); }
+            delegate { if (!IsConcealed) ShownByUser?.Invoke(); }
         );
         if (shouldBeHidden && IsValid)
             WindowToHost.IsVisible = false;
         Closed += delegate { BecomesInvalid?.Invoke(); };
         Detached += delegate { BecomesInvalid?.Invoke(); };
         Properties = new(this);
+        HostLog.WindowAdded(WindowToHost.Handle);
     }
+    readonly object windowWorkLock = new();
+    Task windowWork = Task.CompletedTask;
+    /// <summary>
+    /// Runs work that waits for the hosted window to respond. It can be loading, busy or crashing,
+    /// so this must never happen on the UI thread. Work runs in the order it was added.
+    /// </summary>
+    internal Task RunWindowWork(string name, Action action)
+    {
+        lock (windowWorkLock)
+            return windowWork = windowWork.ContinueWith(_ =>
+            {
+                using (HostLog.Measure(name, Window.Handle))
+                    action();
+            }, TaskScheduler.Default);
+    }
+    /// <summary>
+    /// Style changes only take effect on the window border after this.
+    /// </summary>
+    internal void ApplyFrameChange()
+        // SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
+        => _ = SetWindowPos(Window.Handle, 0, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
+    const WindowExStyles LayeredStyle = (WindowExStyles)0x00080000;
+    volatile bool canBeTransparent;
+    internal WindowExStyles HostingExStyles => canBeTransparent ? LayeredStyle : default;
+    /// <summary>
+    /// Lets the window be hidden instantly while its host is dragged. Only for windows whose host shows a thumbnail of them.
+    /// </summary>
+    public void PrepareForHostDrag()
+        => _ = RunWindowWork("Prepare for drag", () =>
+        {
+            var window = Window;
+            // Already layered windows manage their own transparency
+            if (canBeTransparent || !IsValid || (window.ExStyle & LayeredStyle) != 0) return;
+            window.ExStyle |= LayeredStyle;
+            canBeTransparent = SetLayeredWindowAttributes(window.Handle, 0, 255, LWA_ALPHA);
+        });
+    internal bool SetTransparent(bool transparent)
+        => canBeTransparent && SetLayeredWindowAttributes(Window.Handle, 0, transparent || concealed ? (byte)0 : (byte)255, LWA_ALPHA);
+
+    volatile bool concealed;
+    /// <summary>
+    /// Whether the window is still kept invisible because it is starting up. See <see cref="Conceal"/>.
+    /// </summary>
+    public bool IsConcealed => concealed;
+    readonly TaskCompletionSource placed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    internal void NotifyPlaced() => placed.TrySetResult();
+    /// <summary>
+    /// Completes when the window is at its place in the host and all style changes are done.
+    /// </summary>
+    public async Task WaitUntilPlacedAsync()
+    {
+        await placed.Task;
+        while (true)
+        {
+            Task work;
+            lock (windowWorkLock) work = windowWork;
+            if (work.IsCompleted) return;
+            await work;
+        }
+    }
+    public void Reveal()
+    {
+        concealed = false;
+        // The end of the drag shows it otherwise
+        if (!HostDrag.IsActive)
+            SetTransparent(false);
+    }
+    /// <summary>
+    /// Makes a window invisible without hiding it, so it can start up as usual without being seen.
+    /// Waits until the window handles messages.
+    /// </summary>
+    /// <returns>False if the window manages its own transparency, or did not allow it.</returns>
+    public static bool Conceal(Window window)
+    {
+        if ((window.ExStyle & LayeredStyle) != 0) return false;
+        window.ExStyle |= LayeredStyle;
+        return SetLayeredWindowAttributes(window.Handle, 0, 0, LWA_ALPHA);
+    }
+    /// <summary>
+    /// Undoes <see cref="Conceal"/> for a window that does not become a <see cref="RegisteredWindow"/>.
+    /// </summary>
+    public static void UndoConceal(Window window)
+    {
+        SetLayeredWindowAttributes(window.Handle, 0, 255, LWA_ALPHA);
+        window.ExStyle &= ~LayeredStyle;
+    }
+    /// <summary>
+    /// Asks the window to close, like its close button does, and waits until it is gone.
+    /// </summary>
+    /// <returns>False if it is still open after <paramref name="timeout"/>, for example because it asks to save.</returns>
+    public async Task<bool> CloseAsync(TimeSpan timeout)
+    {
+        const uint WM_CLOSE = 0x0010;
+        HostLog.Write("window", $"asked hwnd=0x{Window.Handle:X} to close");
+        PostMessage(Window.Handle, WM_CLOSE, 0, 0);
+        var clock = Stopwatch.StartNew();
+        while (Window.IsValid)
+        {
+            if (timeout != System.Threading.Timeout.InfiniteTimeSpan && clock.Elapsed > timeout) return false;
+            await Task.Delay(50);
+        }
+        return true;
+    }
+    internal void SetVisibleWithoutWaiting(bool visible)
+        => _ = ShowWindowAsync(Window.Handle, visible ? /* SW_SHOWNA */ 8 : /* SW_HIDE */ 0);
     WinEventsRegistrationParameters registeredWindowClosedEvent, registeredPosSizeChangedEvent, registeredWindowShownEvent, registeredWindowActivatedEvent;
     void CompatablityModeChanged()
     {
@@ -186,11 +308,12 @@ public partial class RegisteredWindow : INotifyPropertyChanged
 
         CurrentController?.Unregister();
         var windowToHost = Window;
-        await Task.Run(() =>
+        HostLog.WindowRemoved(windowToHost.Handle, "detached");
+        concealed = false;
+        SetTransparent(false);
+        await RunWindowWork("Detach", () =>
         {
             windowToHost.Region = InitalStylingState.Region;
-            Properties.ActivateCrop = false;
-            Properties.BorderlessWindow = false;
             windowToHost.Owner = InitalOwner;
             InitalStylingState.RestoreTo(windowToHost);
             windowToHost.IsVisible = true;
@@ -220,11 +343,25 @@ public partial class RegisteredWindow : INotifyPropertyChanged
     /// Registers a new window.
     /// </summary>
     /// <returns>A <see cref="RegisteredWindow"/> if the window is not part of the blacklist. Returns <c>null</c> otherwise.</returns>
-    public static RegisteredWindow? Register(Window window, bool shouldBeHidden = false)
+    /// <param name="concealed">Whether <see cref="Conceal"/> was used on the window. It stays invisible until <see cref="Reveal"/>.</param>
+    public static RegisteredWindow? Register(Window window, bool shouldBeHidden = false, bool concealed = false)
     {
         if (BlacklistChecker(window)) return null;
-        return new(window, shouldBeHidden);
+        return new(window, shouldBeHidden, concealed);
     }
+
+    const uint LWA_ALPHA = 2;
+    [System.Runtime.InteropServices.LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool PostMessage(nint window, uint message, nint wParam, nint lParam);
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool SetWindowPos(nint window, nint insertAfter, int x, int y, int width, int height, uint flags);
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool SetLayeredWindowAttributes(nint window, uint colorKey, byte alpha, uint flags);
 
     [System.Runtime.InteropServices.LibraryImport("user32.dll")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]

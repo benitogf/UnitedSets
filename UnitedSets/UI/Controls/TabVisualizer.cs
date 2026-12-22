@@ -18,8 +18,22 @@ public partial class TabVisualizer : TemplateControl<Grid>
     protected override void Initialize(Grid rootElement)
     {
         this.rootElement = rootElement;
-        SizeChanged += (_, _) => UpdateThumbnailBounds();
-        Unloaded += (_, _) => ClearThumbnail();
+        SizeChanged += (_, _) =>
+        {
+            UpdateThumbnailBounds();
+            if (!HostDrag.IsActive)
+                FocusHostedWindow();
+        };
+        Loaded += (_, _) =>
+        {
+            HostDrag.Ended -= OnHostDragEnded;
+            HostDrag.Ended += OnHostDragEnded;
+        };
+        Unloaded += (_, _) =>
+        {
+            HostDrag.Ended -= OnHostDragEnded;
+            ClearThumbnail();
+        };
         OnTabChanged(null, Tab);
     }
 
@@ -36,11 +50,55 @@ public partial class TabVisualizer : TemplateControl<Grid>
                 ct.CellMarginProperty.ApplyAndRegisterForNewValue(x => vis.CellMargin = x);
             }),
             WindowHostTab wt => (UIElement)new WindowHost { AssociatedWindow = wt.RegisteredWindow },
+            LaunchingTab => new Grid(),
             _ => throw new System.InvalidCastException("Unknown tab type")
         };
 
+        // Windows with owner hosting get no thumbnail, so they have to follow the drag themselves
+        if (tab is WindowHostTab { RegisteredWindow: { UsesOwnerHosting: false } window })
+            window.PrepareForHostDrag();
+
+        if (tab is WindowHostTab { LoadingView: not null } starting)
+            starting.Started += () => DispatcherQueue.TryEnqueue(() => OnAppStarted(starting));
+
         _cachedVisuals[tab] = visual;
         return visual;
+    }
+
+    // The view stays the same while the launching tab is replaced by the tab with the app, so the user sees no change
+    LoadingView? shownLoadingView;
+    void ShowLoadingView(LoadingView? view)
+    {
+        if (rootElement is null || shownLoadingView == view) return;
+        if (shownLoadingView is not null)
+            rootElement.Children.Remove(shownLoadingView);
+        shownLoadingView = view;
+        if (view is not null)
+            rootElement.Children.Add(view);
+    }
+
+    async void OnAppStarted(WindowHostTab tab)
+    {
+        if (Tab != tab || tab.LoadingView is not { } view)
+        {
+            tab.FinishLoading();
+            // The app may have taken the focus while it was starting in the background
+            if (Tab is { } current && GetForegroundWindow() == tab.Window.Handle)
+                ActivateWindows(current);
+            return;
+        }
+        UpdateThumbnail(tab, opacity: 0);
+        await view.CompleteAsync();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (clock.Elapsed < LoadingView.FadeDuration && Tab == tab)
+        {
+            UpdateThumbnailBounds((byte)(255 * (clock.Elapsed / LoadingView.FadeDuration)));
+            await Task.Delay(8);
+        }
+        tab.FinishLoading();
+        if (Tab != tab) return;
+        UpdateThumbnailBounds();
+        ShowLoadingView(null);
     }
 
     void SetAllVisualsHiddenExcept(UIElement? toShow)
@@ -48,10 +106,27 @@ public partial class TabVisualizer : TemplateControl<Grid>
         if (rootElement is null) return;
         foreach (var child in rootElement.Children)
         {
-            var isSelected = child == toShow;
+            var isSelected = child == toShow || child == shownLoadingView;
             child.Opacity = isSelected ? 1 : 0;
             child.IsHitTestVisible = isSelected;
         }
+    }
+
+    void OnHostDragEnded(nint host)
+    {
+        if (host == HostHandle)
+            FocusHostedWindow();
+    }
+
+    nint HostHandle => XamlRoot is null ? 0 : (nint)XamlRoot.ContentIslandEnvironment.AppWindowId.Value;
+
+    // Moving or resizing United Sets takes focus from the game. Without focus some games handle messages
+    // only once per second and do not adapt to their new size, so give it back.
+    void FocusHostedWindow()
+    {
+        if (Tab is WindowHostTab { RegisteredWindow.UsesOwnerHosting: false } tab &&
+            HostHandle != 0 && GetForegroundWindow() == HostHandle)
+            ActivateWindows(tab);
     }
 
     static void ActivateWindows(TabBase tab)
@@ -84,7 +159,10 @@ public partial class TabVisualizer : TemplateControl<Grid>
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetForegroundWindow(nint window);
 
-    void UpdateThumbnail(TabBase tab)
+    [LibraryImport("user32.dll")]
+    private static partial nint GetForegroundWindow();
+
+    void UpdateThumbnail(TabBase tab, byte opacity = 255)
     {
         if (tab is WindowHostTab windowTab && windowTab.RegisteredWindow.UsesOwnerHosting)
         {
@@ -97,7 +175,7 @@ public partial class TabVisualizer : TemplateControl<Grid>
 
         if (_thumbnailSource == source)
         {
-            UpdateThumbnailBounds();
+            UpdateThumbnailBounds(opacity);
             return;
         }
 
@@ -108,20 +186,24 @@ public partial class TabVisualizer : TemplateControl<Grid>
         var oldThumbnail = _thumbnail;
         _thumbnail = thumbnail;
         _thumbnailSource = source;
-        UpdateThumbnailBounds();
+        UpdateThumbnailBounds(opacity);
         if (oldThumbnail != 0)
             _ = DwmUnregisterThumbnail(oldThumbnail);
     }
 
-    void UpdateThumbnailBounds()
+    byte _thumbnailOpacity = 255;
+    void UpdateThumbnailBounds() => UpdateThumbnailBounds(Tab?.LoadingView is null ? (byte)255 : _thumbnailOpacity);
+    void UpdateThumbnailBounds(byte opacity)
     {
+        _thumbnailOpacity = opacity;
         if (_thumbnail == 0 || XamlRoot?.Content is not FrameworkElement root) return;
 
         var position = TransformToVisual(root).TransformPoint(default);
         var scale = XamlRoot.RasterizationScale;
         var properties = new DwmThumbnailProperties
         {
-            Flags = 0x00000001 | 0x00000008 | 0x00000010,
+            Flags = 0x00000001 | 0x00000004 | 0x00000008 | 0x00000010,
+            Opacity = opacity,
             Destination = new NativeRect
             {
                 Left = (int)Math.Round(position.X * scale),
@@ -179,6 +261,7 @@ public partial class TabVisualizer : TemplateControl<Grid>
         if (newValue is null)
         {
             ClearThumbnail();
+            ShowLoadingView(null);
             SetAllVisualsHiddenExcept(null);
             return;
         }
@@ -187,8 +270,14 @@ public partial class TabVisualizer : TemplateControl<Grid>
         if (!rootElement.Children.Contains(visual))
             rootElement.Children.Add(visual);
 
+        HostLog.Write("tab", $"showing {newValue.GetType().Name} hwnd=0x{newValue.Windows.FirstOrDefault().Handle:X} loading={newValue.LoadingView is not null}");
+        using var _ = HostLog.Measure("Switch tab", newValue.Windows.FirstOrDefault().Handle);
+        ShowLoadingView(newValue.LoadingView);
         SetAllVisualsHiddenExcept(visual);
-        UpdateThumbnail(newValue);
+        if (newValue.LoadingView is null)
+            UpdateThumbnail(newValue);
+        else
+            ClearThumbnail();
         ActivateWindows(newValue);
     }
 }

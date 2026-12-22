@@ -1,4 +1,4 @@
-<StackPanel
+<Grid
     x:Class="UnitedSets.UI.Controls.HomeBackground"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -6,7 +6,10 @@
     HorizontalAlignment="Center"
     Canvas.ZIndex="-1"
     xmlns:usapp="using:UnitedSets.Apps"
+    xmlns:local="using:UnitedSets.UI.Controls"
 >
+    <local:TabsAnimation x:Name="animation"/>
+    <StackPanel x:Name="info">
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
         <Image
             HorizontalAlignment="Left" 
@@ -61,15 +64,5 @@
             </StackPanel>
         </StackPanel>
     </StackPanel>
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" x:Name="descInfo">
-        <TextBlock Width="32"/>
-        <!-- Pad -->
-        <TextBlock
-            Margin="4,4,0,0"
-            Text="Group windows into tabs"
-            VerticalAlignment="Center"
-            FontFamily="Aptos"
-            FontStyle="Italic"
-            FontSize="18"/>
     </StackPanel>
-</StackPanel>
+</Grid>

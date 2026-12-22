@@ -46,6 +46,7 @@ public partial class SavedWindowDesign : CloneableBase, INotifyPropertyChanged
     public string? PrimaryBackgroundNonTranslucent { get; set; }
 
     public SizeInt? WindowSize { get; set; }
+    public bool? WindowMaximized { get; set; }
     public bool? UseTranslucentWindow { get; set; }
     public string? BorderColor { get; set; }
     public string? BorderGradiant1 { get; set; }
@@ -98,6 +99,9 @@ public partial class SavedInstanceData : CloneableBase, INotifyPropertyChanged
     public Dictionary<string, SavedCellData> DefaultWindowStylesData { get; set; } = [];
     public SavedTabData? DefaultTabData { get; set; }
     public SavedCellData? DefaultCellData { get; set; }
+    public LaunchProfile[]? LaunchProfiles { get; set; }
+    public string? DefaultLaunchProfileId { get; set; }
+    public bool? KeepDesktopColors { get; set; }
 }
 public enum KEY_BIND_TYPES { WINDOW_HOVER_ADD, TAB_SWITCH_NEXT, TAB_SWITCH_PREV, SPLIT_CUR_PANE } //not yet used
 public class SavedTabData : CloneableBase

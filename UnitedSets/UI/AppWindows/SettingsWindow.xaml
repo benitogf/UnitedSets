@@ -84,6 +84,14 @@
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
+                    <settings:SettingsBlockControl Title="Apps" Margin="2" Description="Apps you can start as a tab, and what the + button opens">
+                        <settings:SettingsBlockControl.Icon>
+                            <SymbolIcon VerticalAlignment="Center" Symbol="Add"/>
+                        </settings:SettingsBlockControl.Icon>
+                        <settings:SettingsBlockControl.ExpandableContent>
+                            <controls:LaunchProfilesEditor/>
+                        </settings:SettingsBlockControl.ExpandableContent>
+                    </settings:SettingsBlockControl>
                     <settings:SettingsBlockControl Title="About" Margin="2" Description="Credits, links and information">
                         <settings:SettingsBlockControl.Icon>
                             <icons:FluentIconElement VerticalAlignment="Center" Symbol="Info24"/>

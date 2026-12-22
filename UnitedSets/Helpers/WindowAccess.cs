@@ -1,0 +1,21 @@
+using System.Runtime.InteropServices;
+
+namespace UnitedSets.Helpers;
+
+static partial class WindowAccess
+{
+    /// <summary>
+    /// Whether Windows stops us from moving the window, which happens when it runs as administrator and we do not.
+    /// </summary>
+    public static bool IsBlocked(WindowEx window)
+        => !SetWindowPos(window.Handle, 0, 0, 0, 0, 0, NoChange)
+        && Marshal.GetLastPInvokeError() == ERROR_ACCESS_DENIED;
+
+    const int ERROR_ACCESS_DENIED = 5;
+    // SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS
+    const uint NoChange = 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x4000;
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetWindowPos(nint window, nint insertAfter, int x, int y, int width, int height, uint flags);
+}

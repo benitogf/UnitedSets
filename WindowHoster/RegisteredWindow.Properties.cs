@@ -49,36 +49,40 @@ public partial class RegisteredWindowProperties : INotifyPropertyChanged
     bool _BorderlessWindow = false;
     void OnBorderlessWindowChanged()
     {
-        var window = self.Window;
-        if (_BorderlessWindow && self.IsValid)
+        var borderless = _BorderlessWindow && self.IsValid;
+        _ = self.RunWindowWork("Borderless", () =>
         {
-            window.Hide();
-            window.Style = WindowStyles.Popup;
+            var window = self.Window;
+            // Keep the window shown. Hiding it takes its focus away, and some games stop drawing properly without focus.
+            const WindowStyles visible = (WindowStyles)0x10000000;
+            window.Style = borderless
+                ? WindowStyles.Popup | (window.Style & visible)
+                : self.InitalStylingState.Style;
+            self.ApplyFrameChange();
             self.CurrentController?.UpdatePosition();
-            window.Show();
-        }
-        else
-        {
-            window.Style = self.InitalStylingState.Style;
-        }
+        });
     }
     // private
     [Property(Visibility = GeneratorVisibility.Private, OnChanged = nameof(OnSetBackdropChange))]
     bool _SetBackdrop = false;
     void OnSetBackdropChange()
     {
-        var window = self.Window;
-        if (SetBackdrop)
+        var setBackdrop = SetBackdrop;
+        _ = self.RunWindowWork("Backdrop", () =>
         {
-            window.DwmAttribute.Set(DwmWindowAttribute.SystemBackdropTypes, DwmSystemBackdropType.None);
-            window.ExStyle |= WindowExStyles.Transparent;
-        }
-        else
-        {
-            window.DwmAttribute.Set(DwmWindowAttribute.SystemBackdropTypes, self.InitalStylingState.Backdrop);
-            window.ExStyle = self.InitalStylingState.ExStyles;
-            window.Region = null;
-        }
+            var window = self.Window;
+            if (setBackdrop)
+            {
+                window.DwmAttribute.Set(DwmWindowAttribute.SystemBackdropTypes, DwmSystemBackdropType.None);
+                window.ExStyle |= WindowExStyles.Transparent;
+            }
+            else
+            {
+                window.DwmAttribute.Set(DwmWindowAttribute.SystemBackdropTypes, self.InitalStylingState.Backdrop);
+                window.ExStyle = self.InitalStylingState.ExStyles | self.HostingExStyles;
+                window.Region = null;
+            }
+        });
     }
 }
 public record struct CropRegion(int Top, int Left, int Right, int Bottom);

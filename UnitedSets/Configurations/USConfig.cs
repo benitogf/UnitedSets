@@ -62,7 +62,7 @@ public partial class USConfig : SavedInstanceData
                 Backdrop = USBackdrop.Mica
             },
             DragAnywhere = true,
-            CloseTabBehaviors = CloseTabBehaviors.DetachWindow,
+            CloseTabBehaviors = CloseTabBehaviors.CloseWindow,
             UserMoveWindowBehavior = UserMoveWindowBehaviors.DetachWindow,
             DefaultWindowStylesData = [],
             DefaultCellData = new() { Borderless = false, CropEnabled = false, CropRect = default, CustomTitle = "" },

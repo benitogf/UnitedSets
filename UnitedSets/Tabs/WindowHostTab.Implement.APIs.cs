@@ -6,7 +6,7 @@ namespace UnitedSets.Tabs;
 partial class WindowHostTab
 {
     public override async Task TryCloseAsync()
-        => await Window.TryCloseAsync();
+        => await RegisteredWindow.CloseAsync(System.Threading.Timeout.InfiniteTimeSpan);
 
     public override async void DetachAndDispose(bool JumpToCursor)
         => await DetachAndDisposeAsync(JumpToCursor);

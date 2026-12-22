@@ -5,9 +5,9 @@ namespace UnitedSets.PostProcessing;
 
 public static class PostProcessingRegisteredWindow
 {
-    public static RegisteredWindow? Register(WindowEx window, bool shouldBeHidden = false)
+    public static RegisteredWindow? Register(WindowEx window, bool shouldBeHidden = false, bool concealed = false)
     {
-        var r = RegisteredWindow.Register(window, shouldBeHidden);
+        var r = RegisteredWindow.Register(window, shouldBeHidden, concealed);
         if (r is null) return null;
         var fn = Utils.GetOwnerProcessModuleFilename(window);
         if (fn is not null && UnitedSetsApp.Current.Configuration.MainConfiguration.

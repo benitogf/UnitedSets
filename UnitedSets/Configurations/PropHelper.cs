@@ -43,8 +43,8 @@ public class PropHelper
                 if (dst_val is not ICollection col2 || col2.Count != 0)
                     return;
             }
-            var dtype = dst_prop.GetType();
-            if (dtype.IsClass == false && (dtype.IsGenericType == false || dtype.GetGenericTypeDefinition() == typeof(Nullable<>)))
+            // These can not be unset. Setting null would silently store the zero value instead.
+            if (dst_prop.PropertyType.IsValueType && Nullable.GetUnderlyingType(dst_prop.PropertyType) is null)
                 return;
 
             if (dst_val == null)

@@ -66,11 +66,11 @@ public partial class UnitedSetsAppSettings
             //    RequiresRestart = true
             //},
             HomePageInfo = new(
-                () => Configuration.HomePageBackground ?? true, x => Configuration.HomePageBackground = x
+                () => Configuration.HomePageBackground ?? false, x => Configuration.HomePageBackground = x
             )
             {
                 Title = "Home Page Information",
-                Description = "Shows or hide the hotkeys, tips, and other information",
+                Description = "Shows the hotkeys, tips, and other information instead of the animation when no tab is open",
                 Icon = SymbolEx.Home,
                 UserInterfaceVisibility = Visibility.Visible,
             },
@@ -81,6 +81,15 @@ public partial class UnitedSetsAppSettings
                     } (Normal minimum size is {
                     Constants.MinWidth}x{Constants.MinHeight})",
                 Icon = SymbolEx.ResizeMouseSmall,
+                UserInterfaceVisibility = Visibility.Visible
+            },
+            KeepDesktopColors = new(
+                () => Configuration.KeepDesktopColors ?? false, x => Configuration.KeepDesktopColors = x
+            )
+            {
+                Title = "Keep desktop colors",
+                Description = "Undo brightness and gamma changes that games in tabs make to the whole screen. Can conflict with apps that adjust screen colors",
+                Icon = SymbolEx.Color,
                 UserInterfaceVisibility = Visibility.Visible
             },
             BackdropMode = new(
@@ -197,6 +206,15 @@ public partial class UnitedSetsAppSettings
                 RequiresRestart = true,
                 UserInterfaceVisibility = Visibility.Collapsed
             },
+            StartMaximized = new(
+                () => Configuration.Design!.WindowMaximized ?? false,
+                x => Configuration.Design!.WindowMaximized = x
+            )
+            {
+                Title = "Start Maximized",
+                RequiresRestart = true,
+                UserInterfaceVisibility = Visibility.Collapsed
+            },
         ];
         foreach (var setting in AllSettings)
             setting.PropertyChanged += delegate
@@ -215,6 +233,7 @@ public partial class UnitedSetsAppSettings
     public SelectSetting<UserMoveWindowBehaviors> UserMoveWindowBehavior { get; }
     public OnOffSetting BypassMinimumSize { get; }
     public OnOffSetting HomePageInfo { get; }
+    public OnOffSetting KeepDesktopColors { get; }
     //public OnOffSetting TransculentWindow { get; }
     public TextSetting WindowTitlePrefix { get; }
     public TempLinkSetting<string> TaskbarIcon { get; }
@@ -225,6 +244,7 @@ public partial class UnitedSetsAppSettings
     public CornerRadiusSetting CornerRadius { get; }
     public TempLinkSetting<Thickness> MainMargin { get; }
     public TempLinkSetting<SizeInt?> InitialWindowSize { get; }
+    public OnOffSetting StartMaximized { get; }
     public SelectSetting<ElementTheme> Theme { get; }
 
     public SelectSetting<USBackdrop> BackdropMode { get; }

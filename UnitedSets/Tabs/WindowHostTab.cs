@@ -29,10 +29,38 @@ public partial class WindowHostTab : TabBase
 
     private void AttemptToSelectTab()
     {
-        UIDispatcher.TryEnqueue(() => UnitedSetsApp.Current.SelectedTab = this);
+        UIDispatcher.TryEnqueue(() =>
+        {
+            if (UnitedSetsApp.Current.SelectedTab == this) return;
+            HostLog.Write("tab", $"hwnd=0x{Window.Handle:X} became the active window, selecting its tab");
+            UnitedSetsApp.Current.SelectedTab = this;
+        });
     }
 
-    public static WindowHostTab? Create(WindowEx newWindow)
+    LoadingView? loadingView;
+    public override LoadingView? LoadingView => loadingView;
+    /// <summary>
+    /// Raised when the app has started and can be shown.
+    /// </summary>
+    public event Action? Started;
+
+    async void RevealWhenStarted()
+    {
+        await RegisteredWindow.WaitUntilPlacedAsync();
+        await WindowContent.WaitUntilDrawnAsync(Window, TimeSpan.FromSeconds(8));
+        if (Started is { } started)
+            started();
+        else
+            FinishLoading();
+    }
+    public void FinishLoading()
+    {
+        loadingView = null;
+        RegisteredWindow.Reveal();
+    }
+
+    /// <param name="loadingView">Shown until the app has started. The window has to be concealed.</param>
+    public static WindowHostTab? Create(WindowEx newWindow, LoadingView? loadingView = null)
     {
         if (!newWindow.IsValid)
             return null;
@@ -48,15 +76,30 @@ public partial class WindowHostTab : TabBase
             return null;
         if (UnitedSetsApp.Current.Tabs.ToArray().Any(x => x.Windows.Any(y => y == newWindow)))
             return null;
-        var registeredWindow = PostProcessingRegisteredWindow.Register(newWindow);
+        if (WindowAccess.IsBlocked(newWindow))
+        {
+            UnitedSetsApp.Current.ShowMessage(
+                $"Windows does not allow United Sets to move \"{newWindow.TitleText}\". It is probably running as administrator. Run United Sets as administrator to add it as a tab."
+            );
+            return null;
+        }
+        using var _ = HostLog.Measure("Add window", newWindow.Handle);
+        var registeredWindow = PostProcessingRegisteredWindow.Register(newWindow, concealed: loadingView is not null);
         if (registeredWindow is null)
             return null;
-        return new WindowHostTab(registeredWindow, UnitedSetsApp.Current.DispatcherQueue, newWindow, Constants.IsAltTabVisible);
+        var tab = new WindowHostTab(registeredWindow, UnitedSetsApp.Current.DispatcherQueue, newWindow, Constants.IsAltTabVisible)
+        {
+            loadingView = loadingView
+        };
+        if (loadingView is not null)
+            tab.RevealWhenStarted();
+        return tab;
     }
 
     async void UpdateAppIcon()
     {
-        var icon = Window.LargeIconAsBitmap ?? Window.SmallIconAsBitmap;
+        // Asks the window for its icon, so it waits if the window is busy
+        var icon = await Task.Run(() => Window.LargeIconAsBitmap ?? Window.SmallIconAsBitmap);
         if (icon is not null)
         {
             var oldIcon = _BitmapIcon;

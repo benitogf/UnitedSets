@@ -423,7 +423,7 @@ public class PreservedTabDataService
             var allDataCells = new List<SavedCellData>();
             foreach (var tab in allTabs)
             {
-                if (tab.IsDisposed)
+                if (tab.IsDisposed || tab is LaunchingTab)
                     continue;
                 var exp = new SavedTabData();
                 exp.CustomTitle = tab.CustomTitle;

@@ -18,10 +18,6 @@ partial class MainWindow
             setting.PropertyChanged += (_, _) => onUpdate(setting.Value);
             onUpdate(setting.Value);
         }
-        void SetupStartupSetting<T>(Setting<T> setting, Action<T> onUpdate)
-        {
-            onUpdate(setting.Value);
-        }
         var settings = UnitedSetsApp.Current.Settings;
         //var gradStops = (WindowBorderOnTransparent.BorderBrush as LinearGradientBrush)!.GradientStops;
         SetupSetting(settings.TaskbarIcon, x =>
@@ -49,10 +45,7 @@ partial class MainWindow
         //SetupSetting(settings.MainMargin, x => WindowBorderOnTransparent.Margin = x);
         SetupSetting(settings.CornerRadius, x => RootGrid.CornerRadius = x);
         SetupSetting(settings.WindowTitlePrefix, x => UpdateTitle());
-        SetupStartupSetting(settings.InitialWindowSize, size =>
-        {
-            if (size.HasValue) this.SetWindowSize(size.Value.Width, size.Value.Height);
-        });
+        SetupWindowSize();
 
     }
 }

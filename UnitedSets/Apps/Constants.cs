@@ -29,8 +29,13 @@ static class Constants
     {
         get
         {
+#if UNPKG
+            // Package.Current throws when the app is not installed as a package
+            return typeof(Constants).Assembly.GetName().Version!.ToString(3);
+#else
             var version = Package.Current.Id.Version;
             return $"{version.Major}.{version.Minor}.{version.Build}";
+#endif
         }
     }
     public const string UnitedSetsLifeCycleKey = "UnitedSetsLifeCycle";

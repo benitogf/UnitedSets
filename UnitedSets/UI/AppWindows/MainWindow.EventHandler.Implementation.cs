@@ -7,6 +7,9 @@ using WinWrapper.Windowing;
 using UnitedSets.Cells.Data;
 using UnitedSets.PostProcessing;
 using UnitedSets.Apps;
+using UnitedSets.Helpers;
+using UnitedSets.UI.Controls;
+using WindowHoster;
 
 namespace UnitedSets.UI.AppWindows;
 
@@ -62,25 +65,50 @@ public sealed partial class MainWindow
                 Visibility.Collapsed;
         UpdateTitle();
     }
-    private async Task SafeClose(TabBase tab)
+    static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(10);
+    private static async Task SafeClose(TabBase tab)
     {
-        try
+        if (tab is LaunchingTab)
         {
-            var tsk = tab.TryCloseAsync();
-            await await Task.WhenAny(tsk, Task.Delay(TimeSpan.FromSeconds(3)));//yes double await to get exceptions....
-            if (tsk.IsCompletedSuccessfully)
-                return;
+            await tab.TryCloseAsync();
+            return;
         }
-        catch (Exception)
+        await Task.WhenAll(tab.HostedWindows.ToArray().Select(CloseOrLetGoAsync));
+    }
+    static async Task CloseOrLetGoAsync(RegisteredWindow window)
+    {
+        if (await window.CloseAsync(CloseTimeout)) return;
+        if (HostLog.IsNotResponding(window.Window.Handle))
         {
+            HostLog.Write("window", $"hwnd=0x{window.Window.Handle:X} stopped responding while closing, ending its process");
+            try { window.Window.OwnerProcess.GetDotNetProcess.Kill(); }
+            catch (Exception e) { HostLog.Write("window", $"could not end it: {e.Message}"); }
+            return;
         }
-        await tab.DetachAndDisposeAsync();
+        // It is probably asking about unsaved work, so give it back to the user
+        await Task.WhenAny(window.DetachAsync(), Task.Delay(CloseTimeout));
     }
 
     private partial void OnWindowClosing(AppWindowClosingEventArgs e)
     {
         e.Cancel = true;//as we will just exit if we want to actually close
-        if (UnitedSetsApp.Current.Tabs.Count >= 1)
+        var tabCount = UnitedSetsApp.Current.Tabs.Count + UnitedSetsApp.Current.HiddenTabs.Sum(x => x.Tabs.Count);
+        if (tabCount > 0 && Settings.CloseTabBehavior.Value is Mvvm.Services.CloseTabBehaviors.CloseWindow)
+        {
+            // When closed from the taskbar, the hosted app is still in front and would cover the question
+            CoveredLauncher.BringToFront(Win32Window);
+            Win32Window.SetAsForegroundWindow();
+            new ConfirmFlyout(
+                tabCount == 1 ? "Close United Sets and the app inside it?" : $"Close United Sets and the {tabCount} apps inside it?",
+                "Close all",
+                () => RequestCloseAsync(UnitedSetsCloseMode.CloseWindow)
+            ).ShowAt(RootGrid, new()
+            {
+                Position = new(RootGrid.ActualWidth - 12, 44),
+                Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight
+            });
+        }
+        else if (tabCount > 0)
         {
             Win32Window.Focus();
             ClosingFlyout.XamlRoot = Content.XamlRoot;
@@ -93,6 +121,7 @@ public sealed partial class MainWindow
     {
         if (_shutdownStarted) return;
         _shutdownStarted = true;
+        SaveWindowSize();
         ClosingFlyout.Hide();
         var tabs = UnitedSetsApp.Current.Tabs
             .Concat(UnitedSetsApp.Current.HiddenTabs.SelectMany(x => x.Tabs))
@@ -102,7 +131,11 @@ public sealed partial class MainWindow
         {
             case UnitedSetsCloseMode.ReleaseWindow:
                 await TimerStop();
-                await Task.WhenAll(tabs.Select(x => x.DetachAndDisposeAsync(JumpToCursor: false)));
+                // A window that stopped responding must not keep United Sets open
+                await Task.WhenAny(
+                    Task.WhenAll(tabs.Select(x => x.DetachAndDisposeAsync(JumpToCursor: false))),
+                    Task.Delay(5000)
+                );
                 UnitedSetsApp.Current.Tabs.Clear();
                 UnitedSetsApp.Current.HiddenTabs.Clear();
                 await UnitedSetsApp.Current.Suicide();

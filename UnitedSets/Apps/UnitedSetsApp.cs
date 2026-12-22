@@ -40,6 +40,8 @@ partial class UnitedSetsApp : INotifyPropertyChanged
     {
         MainWindow = window;
         DispatcherQueue = window.DispatcherQueue;
+        WindowHoster.HostLog.Start(DispatcherQueue);
+        DesktopColorGuard.Start();
         RegisterUnitedSetsWindow(WindowEx.FromWindowHandle((nint)window.AppWindow.Id.Value));
 
         ReactiveScheduler.AddTickCallbackForCurrentThread(() =>

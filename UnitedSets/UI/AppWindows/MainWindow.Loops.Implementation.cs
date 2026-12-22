@@ -17,6 +17,7 @@ public sealed partial class MainWindow
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     void UpdateWindowIcon()
     {
+        if (SelectedTabCache?.Windows.FirstOrDefault() is { } window && WindowHoster.HostLog.IsNotResponding(window.Handle)) return;
         var icon = SelectedTabCache?.Windows.FirstOrDefault().LargeIcon ?? default;
         if (icon != lastIcon)
         {

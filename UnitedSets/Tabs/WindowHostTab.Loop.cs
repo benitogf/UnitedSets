@@ -1,9 +1,13 @@
+using WindowHoster;
+
 namespace UnitedSets.Tabs;
 
 partial class WindowHostTab
 {
     public override void UpdateStatusLoop()
     {
+        // One window that stopped responding must not hold up the other tabs
+        if (HostLog.IsNotResponding(Window.Handle)) return;
         if (_Title != DefaultTitle)
         {
             _Title = DefaultTitle;

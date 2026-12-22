@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml.Media.Imaging;
 using System.Drawing;
+using WindowHoster;
 
 namespace UnitedSets.Tabs;
 
@@ -10,6 +11,9 @@ partial class TabBase
     public abstract string DefaultTitle { get; }
 
     public abstract IEnumerable<WindowEx> Windows { get; }
+    public virtual IEnumerable<RegisteredWindow> HostedWindows => [];
+    /// <summary>Shown over the tab while its app is starting.</summary>
+    public virtual LoadingView? LoadingView => null;
     //public abstract bool Selected { get; set; }
     public abstract bool IsDisposed { get; }
     

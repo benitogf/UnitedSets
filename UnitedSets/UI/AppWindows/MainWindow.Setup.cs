@@ -53,6 +53,14 @@ partial class MainWindow : NativeHelperWindow
                 LeftInset = GridLengthFromPixelInt(AppWindow.TitleBar.LeftInset);
                 RightInset = GridLengthFromPixelInt(AppWindow.TitleBar.RightInset);
             });
+            WindowMessageMonitor.WindowMessageReceived += (_, e) =>
+            {
+                const uint WM_SIZING = 0x0214, WM_MOVING = 0x0216, WM_EXITSIZEMOVE = 0x0232;
+                if (e.Message.MessageId is WM_SIZING or WM_MOVING)
+                    HostDrag.Start(Win32Window.Handle);
+                else if (e.Message.MessageId is WM_EXITSIZEMOVE)
+                    HostDrag.End(Win32Window.Handle);
+            };
             AppWindow.Closing += OnWindowClosing;
             ClosingFlyout.CloseRequest += RequestCloseAsync;
             Activated += FirstRun;

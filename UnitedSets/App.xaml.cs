@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using UnitedSets.Configurations;
+using UnitedSets.Helpers;
 #if !DEBUG
 using System.Runtime.ExceptionServices;
 #endif
@@ -10,6 +12,10 @@ public partial class App : Application
 {
     public App()
     {
+        // Lets the taskbar match our windows to the shortcut with the same id, so pinning the running app
+        // pins that shortcut. Has to be set before the first window.
+        if (CLI.GetVal("app-id") is { } appId)
+            _ = SetCurrentProcessExplicitAppUserModelID(appId);
         Directory.CreateDirectory(USConfig.AppDataPath);
         InitializeComponent();
         // Ensure initialized
@@ -22,6 +28,9 @@ public partial class App : Application
         AppDomain.CurrentDomain.FirstChanceException += CurrentDomain_FirstChanceException;
 #endif
     }
+
+    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int SetCurrentProcessExplicitAppUserModelID(string appId);
 
     async static void RequestAttachDebugger()
     {

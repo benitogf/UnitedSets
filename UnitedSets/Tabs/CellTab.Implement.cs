@@ -12,6 +12,9 @@ partial class CellTab
     public override string DefaultTitle => "Cell Tab";
     public override IEnumerable<WindowEx> Windows => Enumerable.Repeat(default(WindowEx), 0);
 
+    public override IEnumerable<WindowHoster.RegisteredWindow> HostedWindows
+        => MainCell.AllSubCells.OfType<WindowCell>().Select(x => x.Window);
+
     // API
     public override void Focus() { }
 

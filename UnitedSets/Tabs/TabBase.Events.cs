@@ -1,17 +1,31 @@
 using UnitedSets.Mvvm.Services;
+using UnitedSets.UI.Controls;
 
 namespace UnitedSets.Tabs;
 
 partial class TabBase
 {
     [Event(typeof(TypedEventHandler<TabViewItem, TabViewTabCloseRequestedEventArgs>), Visibility = GeneratorVisibility.Public, Name = "TabCloseRequestedEv")]
+    void TabCloseRequested(TabViewItem sender) => RequestClose(sender);
+
     [Event(typeof(RoutedEventHandler), Visibility = GeneratorVisibility.Public, Name = "TabCloseClickEv")]
-    void TabCloseRequested()
+    void TabCloseClick([CastFrom(typeof(object))] FrameworkElement sender) => RequestClose(sender);
+
+    void RequestClose(FrameworkElement sender)
     {
-		DoShowTab();
         if (Settings.CloseTabBehavior.Value is CloseTabBehaviors.CloseWindow)
-            _ = TryCloseAsync();
-        else
-            DetachAndDispose(JumpToCursor: true);
+        {
+            // Nothing is lost yet, and an app that starts takes the focus, which would dismiss the question
+            if (this is LaunchingTab)
+            {
+                _ = TryCloseAsync();
+                return;
+            }
+            // The tab goes away once the app has closed, which it may refuse, for example to ask about unsaved work
+            new ConfirmFlyout($"Close {Title}?", "Close", () => _ = TryCloseAsync()).ShowAt(sender);
+            return;
+        }
+        DoShowTab();
+        DetachAndDispose(JumpToCursor: true);
     }
 }

@@ -2,6 +2,8 @@ using Get.EasyCSharp;
 using WinWrapper.Windowing;
 using Windows.Win32;
 using Windows.Win32.Foundation;
+using System;
+using System.Diagnostics;
 using System.Drawing;
 using Microsoft.UI.Dispatching;
 using System.Threading.Tasks;
@@ -22,7 +24,7 @@ public partial class RegisteredWindowController
 
     void ApplyPosition()
     {
-        if (!isRegistered) return;
+        if (!isRegistered || hiddenForDrag) return;
         if (self.CompatablityMode.NoMoving) return;
         Updating = true;
         try
@@ -63,19 +65,61 @@ public partial class RegisteredWindowController
                     ));
                 }
             }
-            if (LatestRequestedRect == requestedRect && window.Bounds == requestedRect) return;
+            if (LatestRequestedRect == requestedRect && window.Bounds == requestedRect)
+            {
+                self.NotifyPlaced();
+                return;
+            }
             LatestRequestedRect = requestedRect;
+            var moveStart = Stopwatch.GetTimestamp();
             window.Bounds = requestedRect;
+            RecordMove(Stopwatch.GetElapsedTime(moveStart).TotalMilliseconds);
             if (queueSetVisible)
             {
                 queueSetVisible = false;
                 window.IsVisible = true;
             }
+            self.NotifyPlaced();
         }
         finally
         {
             Updating = false;
+            lock (dragLock)
+                // A new drag can start while the window was still being placed
+                if (!hiddenForDrag)
+                    self.SetTransparent(false);
         }
+    }
+    readonly object dragLock = new();
+    volatile bool hiddenForDrag;
+    void HostDragStarted(nint host)
+    {
+        if (host != Parent.Handle || self.CompatablityMode.NoMoving) return;
+        lock (dragLock)
+            hiddenForDrag = self.SetTransparent(true);
+    }
+    void HostDragEnded(nint host)
+    {
+        if (host != Parent.Handle) return;
+        lock (dragLock)
+            hiddenForDrag = false;
+        UpdatePosition();
+    }
+    int moveCount;
+    double moveTotalMs, moveMaxMs;
+    long moveBatchStart;
+    // One line per second of movement, showing how long the hosted window takes to accept each move
+    void RecordMove(double elapsedMs)
+    {
+        if (moveCount == 0) moveBatchStart = Stopwatch.GetTimestamp();
+        moveCount++;
+        moveTotalMs += elapsedMs;
+        moveMaxMs = Math.Max(moveMaxMs, elapsedMs);
+        var batch = Stopwatch.GetElapsedTime(moveBatchStart).TotalMilliseconds;
+        if (batch < 1000) return;
+        HostLog.Write("move", $"hwnd=0x{self.Window.Handle:X} moves={moveCount} in {batch:F0}ms, window took avg={moveTotalMs / moveCount:F1}ms max={moveMaxMs:F1}ms");
+        moveCount = 0;
+        moveTotalMs = moveMaxMs = 0;
     }
     static Rectangle RectToScreen(Windows.Foundation.Rect rect, Point WindowPosOffset, double RasterizationScale)
     {
@@ -99,6 +143,8 @@ public partial class RegisteredWindowController
         queueSetVisible = true;
         self.InternalUpdateParent(Parent);
         WinEvents.Register(Parent.Handle, WinEventTypes.PositionSizeChanged, false, ParentPositionChangedHandler);
+        HostDrag.Started += HostDragStarted;
+        HostDrag.Ended += HostDragEnded;
         thread = new(ThreadLoop) { IsBackground = true };
         thread.Start();
         UpdatePosition();
@@ -122,22 +168,25 @@ public partial class RegisteredWindowController
             updateRequested.WaitOne();
             if (isRegistered)
                 ApplyPosition();
+            // Every hosted window follows a drag, so do not send games more moves than they can draw.
+            // Requests made meanwhile are merged into the next pass, so the final position is never lost.
+            if (isRegistered)
+                Thread.Sleep(1000 / 60);
         }
     }
     internal void Unregister()
     {
         isRegistered = false;
         updateRequested.Set();
-        var window = self.Window;
+        HostDrag.Started -= HostDragStarted;
+        HostDrag.Ended -= HostDragEnded;
         WinEvents.Unregister(Parent.Handle, WinEventTypes.PositionSizeChanged, false, ParentPositionChangedHandler);
         //window.DwmAttribute.Set(DwmWindowAttribute.DWMWA_CLOAK, 1);
         if (self.IsValid)
-            window.IsVisible = false;
+            self.SetVisibleWithoutWaiting(false);
         if (self.CurrentController == this)
             self.CurrentController = null;
-        if (Thread.CurrentThread != thread)
-            thread.Join(500);
-        Parent = default;
-        self = null!;
+        // The thread is not joined: it can be waiting for a window that stopped responding.
+        // Parent and self stay set because it may still be using them.
     }
 }

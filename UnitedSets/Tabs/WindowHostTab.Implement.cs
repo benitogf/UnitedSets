@@ -6,6 +6,7 @@ namespace UnitedSets.Tabs;
 partial class WindowHostTab
 {
     public override IEnumerable<WindowEx> Windows => Enumerable.Repeat(Window, 1);
+    public override IEnumerable<WindowHoster.RegisteredWindow> HostedWindows => [RegisteredWindow];
     public override string DefaultTitle => Window.TitleText;
 
     [Property(

@@ -93,6 +93,8 @@ public static class WinEvents
         uint dwmsEventTime
     )
     {
+        // Other ids are parts of the window such as its text cursor, not the window itself
+        if (idObject != 0) return;
         WinEventHandler? handler;
         lock (Sync)
             handler = EventRegistrations.TryGetValue(hwnd, out var registeredWindow) &&
@@ -109,6 +111,7 @@ public static class WinEvents
         uint dwmsEventTime
     )
     {
+        if (idObject != 0) return;
         WinEventHandler? handler;
         lock (Sync)
             handler = EventRegistrationsSkipOwnProcess.TryGetValue(hwnd, out var registeredWindow) &&

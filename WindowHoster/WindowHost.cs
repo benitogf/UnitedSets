@@ -123,8 +123,7 @@ public partial class WindowHost : FrameworkElement
             wasVisible = XamlRoot.IsHostVisible;
             if (AssociatedWindow is { } win && win.IsValid && Controller is not null)
             {
-                var w = win.Window;
-                w.IsVisible = XamlRoot.IsHostVisible;
+                win.SetVisibleWithoutWaiting(XamlRoot.IsHostVisible);
             }
         }
     }
