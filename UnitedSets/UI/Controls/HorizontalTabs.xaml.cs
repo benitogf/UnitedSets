@@ -19,6 +19,13 @@ public sealed partial class HorizontalTabs : TabView
         InitializeComponent();
     }
 
+    protected override void OnApplyTemplate()
+    {
+        base.OnApplyTemplate();
+        if (GetTemplateChild("TabListView") is ListViewBase list)
+            TabTransitions.Attach(list);
+    }
+
     [Event(typeof(TypedEventHandler<TabView, TabViewTabDragStartingEventArgs>))]
     void _TabDragStarting(TabViewTabDragStartingEventArgs args)
     {

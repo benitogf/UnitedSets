@@ -28,6 +28,7 @@ public partial class UnitedSetsAppSettings
             )
             {
                 Title = "Layout",
+                Section = SettingSection.Tabs,
                 Description = "United Sets layout style",
                 Icon = SymbolEx.Move,
                 UserInterfaceVisibility = Visibility.Visible,
@@ -40,6 +41,7 @@ public partial class UnitedSetsAppSettings
             )
             {
                 Title = "Closing tab behavior",
+                Section = SettingSection.Tabs,
                 Description = "What should United Sets do when you close the tab?",
                 Icon = SymbolEx.ChromeClose,
                 UserInterfaceVisibility = Visibility.Visible,
@@ -51,6 +53,7 @@ public partial class UnitedSetsAppSettings
             )
             {
                 Title = "Moving added window behavior",
+                Section = SettingSection.Apps,
                 Description = "What should United Sets do when you move the added window?",
                 Icon = SymbolEx.Move,
                 UserInterfaceVisibility = Visibility.Visible,
@@ -70,6 +73,7 @@ public partial class UnitedSetsAppSettings
             )
             {
                 Title = "Home Page Information",
+                Section = SettingSection.Appearance,
                 Description = "Shows the hotkeys, tips, and other information instead of the animation when no tab is open",
                 Icon = SymbolEx.Home,
                 UserInterfaceVisibility = Visibility.Visible,
@@ -88,6 +92,7 @@ public partial class UnitedSetsAppSettings
             )
             {
                 Title = "Keep desktop colors",
+                Section = SettingSection.Apps,
                 Description = "Undo brightness and gamma changes that games in tabs make to the whole screen. Can conflict with apps that adjust screen colors",
                 Icon = SymbolEx.Color,
                 UserInterfaceVisibility = Visibility.Visible
@@ -96,6 +101,7 @@ public partial class UnitedSetsAppSettings
                 () => Configuration.Design!.Backdrop, x => Configuration.Design!.Backdrop = x, Enums.GetValues<USBackdrop>()
             ) {
                 Title = "Window Backdrop",
+                Section = SettingSection.Appearance,
                 Icon = SymbolEx.Color,
                 UserInterfaceVisibility = Visibility.Visible
             },
@@ -105,6 +111,7 @@ public partial class UnitedSetsAppSettings
             )
             {
                 Title = "Terminal opacity",
+                Section = SettingSection.Terminals,
                 Description = "How much the background of terminals covers. Text gets darker below 80%. A value from Windows Terminal goes first. Ctrl+Shift+mouse wheel changes only the current tab",
                 Icon = SymbolEx.Color,
                 UserInterfaceVisibility = Visibility.Visible
@@ -115,6 +122,7 @@ public partial class UnitedSetsAppSettings
             )
             {
                 Title = "Theme Override",
+                Section = SettingSection.Appearance,
                 Description = "Override the windows theme",
                 Icon = SymbolEx.Light,
                 RequiresRestart = true,
@@ -126,6 +134,7 @@ public partial class UnitedSetsAppSettings
             )
             {
                 Title = "Background Color",
+                Section = SettingSection.Appearance,
                 Description = "Background color to be applied after the selected backdrop",
                 Icon = SymbolEx.MailFill,
                 UserInterfaceVisibility = Visibility.Visible
@@ -136,6 +145,7 @@ public partial class UnitedSetsAppSettings
             )
             {
                 Title = "Border Color",
+                Section = SettingSection.Appearance,
                 Icon = SymbolEx.DeviceMonitorNoPic,
                 UserInterfaceVisibility = Visibility.Visible
             },
@@ -145,6 +155,7 @@ public partial class UnitedSetsAppSettings
             )
             {
                 Title = "Thickness",
+                Section = SettingSection.Appearance,
                 Description = "Sets the thickness (useful with border color)",
                 Icon = SymbolEx.ChromeMaximize,
                 UserInterfaceVisibility = Visibility.Visible
@@ -155,6 +166,7 @@ public partial class UnitedSetsAppSettings
             )
             {
                 Title = "Corner Radius",
+                Section = SettingSection.Appearance,
                 Description = "Sets the corner radius (useful with border color)",
                 Icon = SymbolEx.Checkbox,
                 UserInterfaceVisibility = Visibility.Visible

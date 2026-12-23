@@ -35,10 +35,11 @@ public partial class WindowHost : FrameworkElement
             new(margin.Left, margin.Top)
         );
         var size = ActualSize;
+        var offset = HostContent.GetOffset(XamlRoot);
         cachedContainerRectangle = new()
         {
-            X = pos.X,
-            Y = pos.Y,
+            X = pos.X + offset.X / XamlRoot.RasterizationScale,
+            Y = pos.Y + offset.Y / XamlRoot.RasterizationScale,
             Width = size.X,
             Height = size.Y
         };

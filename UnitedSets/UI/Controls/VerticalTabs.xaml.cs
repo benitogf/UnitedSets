@@ -42,6 +42,7 @@ public sealed partial class VerticalTabs : Grid
     public VerticalTabs()
     {
         InitializeComponent();
+        TabTransitions.Attach(ListView);
     }
 
     void ListView_TabDragStarting(object sender, DragItemsStartingEventArgs args)

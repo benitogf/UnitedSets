@@ -72,8 +72,17 @@ public partial class TabVisualizer : TemplateControl<Grid>
         return visual;
     }
 
+    // Terminals and the empty window are translucent, so the apps of other tabs would be visible behind them
+    void HideAppsBehind()
+    {
+        var isTranslucent = Tab is null or TerminalTab;
+        foreach (var window in UnitedSetsApp.Current.Tabs.SelectMany(x => x.HostedWindows))
+            window.IsAway = isTranslucent;
+    }
+
     async void OnTabsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
+        HideAppsBehind();
         if (e.NewItems is not null)
             DispatcherQueue.TryEnqueue(() =>
             {
@@ -271,16 +280,17 @@ public partial class TabVisualizer : TemplateControl<Grid>
 
         var position = TransformToVisual(root).TransformPoint(default);
         var scale = XamlRoot.RasterizationScale;
+        var offset = HostContent.GetOffset(XamlRoot);
         var properties = new DwmThumbnailProperties
         {
             Flags = 0x00000001 | 0x00000004 | 0x00000008 | 0x00000010,
             Opacity = opacity,
             Destination = new NativeRect
             {
-                Left = (int)Math.Round(position.X * scale),
-                Top = (int)Math.Round(position.Y * scale),
-                Right = (int)Math.Round((position.X + ActualWidth) * scale),
-                Bottom = (int)Math.Round((position.Y + ActualHeight) * scale)
+                Left = (int)Math.Round(position.X * scale) + offset.X,
+                Top = (int)Math.Round(position.Y * scale) + offset.Y,
+                Right = (int)Math.Round((position.X + ActualWidth) * scale) + offset.X,
+                Bottom = (int)Math.Round((position.Y + ActualHeight) * scale) + offset.Y
             },
             Visible = 1,
             SourceClientAreaOnly = 0
@@ -329,6 +339,7 @@ public partial class TabVisualizer : TemplateControl<Grid>
     {
         if (rootElement is null) return;
 
+        HideAppsBehind();
         if (newValue is null)
         {
             ClearThumbnail();

@@ -227,13 +227,15 @@ static class TerminalProfiles
 
     static Thickness ReadPadding(string? text)
     {
-        var values = (text ?? "8").Split(',').Select(x => double.TryParse(x, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : 0).ToArray();
+        // Windows Terminal has some by default. Here nothing should be around the terminal unless it is asked for.
+        if (text is null) return default;
+        var values = text.Split(',').Select(x => double.TryParse(x, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : 0).ToArray();
         return values.Length switch
         {
             1 => new(values[0]),
             2 => new(values[0], values[1], values[0], values[1]),
             4 => new(values[0], values[1], values[2], values[3]),
-            _ => new(8)
+            _ => default
         };
     }
 

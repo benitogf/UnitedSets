@@ -81,6 +81,9 @@ public partial class RegisteredWindowProperties : INotifyPropertyChanged
                 window.DwmAttribute.Set(DwmWindowAttribute.SystemBackdropTypes, self.InitalStylingState.Backdrop);
                 window.ExStyle = self.InitalStylingState.ExStyles;
                 window.Region = null;
+                // It can still need round corners
+                ForceInvalidateCrop = true;
+                self.CurrentController?.UpdatePosition();
             }
         });
     }

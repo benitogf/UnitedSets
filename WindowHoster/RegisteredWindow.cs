@@ -162,7 +162,30 @@ public partial class RegisteredWindow : INotifyPropertyChanged
     /// </summary>
     internal void MoveOffScreen()
         // Returns only when the window has handled the move, which can take long
-        => new System.Threading.Thread(() => MoveOffScreen(Window)) { IsBackground = true, Name = "Move Off Screen" }.Start();
+        => new System.Threading.Thread(() =>
+        {
+            MoveOffScreen(Window);
+            // It can be wanted back on screen by now
+            CurrentController?.UpdatePosition();
+        }) { IsBackground = true, Name = "Move Off Screen" }.Start();
+
+    volatile bool isAway;
+    /// <summary>
+    /// Keeps the window off screen while the host shows something translucent, because it would be visible through that.
+    /// </summary>
+    public bool IsAway
+    {
+        get => isAway;
+        set
+        {
+            if (isAway == value) return;
+            isAway = value;
+            if (CurrentController is not { } controller || CompatablityMode.NoMoving) return;
+            if (value)
+                MoveOffScreen();
+            controller.UpdatePosition();
+        }
+    }
 
     volatile bool concealed;
     /// <summary>
@@ -236,6 +259,8 @@ public partial class RegisteredWindow : INotifyPropertyChanged
     {
         const uint WM_CLOSE = 0x0010;
         HostLog.Write("window", $"asked hwnd=0x{Window.Handle:X} to close");
+        // It may want to ask something first
+        IsAway = false;
         PostMessage(Window.Handle, WM_CLOSE, 0, 0);
         var clock = Stopwatch.StartNew();
         while (Window.IsValid)

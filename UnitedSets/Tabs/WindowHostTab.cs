@@ -136,7 +136,7 @@ public partial class WindowHostTab : TabBase
             await Task.Delay(15);
         }
         RegisteredWindow.Reveal();
-        while (clock.ElapsedMilliseconds < 4000 && Window.IsValid && !Window.Bounds.IntersectsWith(host.Bounds))
+        while (clock.ElapsedMilliseconds < 4000 && Window.IsValid && !RegisteredWindow.IsAway && !Window.Bounds.IntersectsWith(host.Bounds))
             await Task.Delay(15);
         await WindowContent.WaitUntilDrawnAsync(Window, TimeSpan.FromSeconds(3));
     }

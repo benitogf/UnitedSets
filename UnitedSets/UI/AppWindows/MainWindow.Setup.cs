@@ -42,9 +42,6 @@ partial class MainWindow : NativeHelperWindow
             // The horizontal tabs come with their own buttons
             AppWindow.TitleBar.PreferredHeightOption = UnitedSetsApp.Current.Settings.Layout.Value is UnitedSetsLayouts.HorizontalTabs
                 ? TitleBarHeightOption.Collapsed : TitleBarHeightOption.Standard;
-            // The corners of hosted windows are square and would stick out of round ones
-            const int doNotRound = 1;
-            Win32Window.DwmAttribute.Set((DwmWindowAttribute)33, doNotRound);
             //SetTitleBar(CustomDragRegion);
         }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

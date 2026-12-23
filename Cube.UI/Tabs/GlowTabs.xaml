@@ -68,10 +68,8 @@
                                     </ItemsPanelTemplate>
                                 </ListView.ItemsPanel>
                                 <ListView.ItemContainerTransitions>
-                                    <TransitionCollection>
-                                        <!-- None for new tabs, because an app that has started also takes the place of another item -->
-                                        <RepositionThemeTransition IsStaggeringEnabled="False" />
-                                    </TransitionCollection>
+                                    <!-- TabTransitions adds one while tabs close -->
+                                    <TransitionCollection />
                                 </ListView.ItemContainerTransitions>
                             </primitives:TabViewListView>
 

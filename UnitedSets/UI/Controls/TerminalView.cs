@@ -19,6 +19,7 @@ readonly record struct TerminalCommand(TerminalCommandKind Kind, int Value = 0);
 public sealed partial class TerminalView : Grid
 {
     const double ScrollBarWidth = 12;
+    static readonly TimeSpan ScrollBarDuration = TimeSpan.FromSeconds(1.2);
     const int MinFontSize = 6, MaxFontSize = 48;
     const int LinesPerNotch = 3;
     const int MinOpacity = 30;
@@ -42,9 +43,13 @@ public sealed partial class TerminalView : Grid
         Width = ScrollBarWidth,
         HorizontalAlignment = HorizontalAlignment.Right,
         SmallChange = 1,
-        Visibility = Visibility.Collapsed,
         IsTabStop = false
     };
+    // The terminal takes all of the space, and makes room at its edge only while the scroll bar is used
+    readonly Grid scrollBarArea = new() { Visibility = Visibility.Collapsed };
+    readonly double scrollBarOverlap;
+    readonly Microsoft.UI.Dispatching.DispatcherQueueTimer scrollBarTimer;
+    bool isPointerOverScrollBar;
     readonly System.Threading.Lock sync = new();
     // They have to live as long as the engine can call them
     readonly TerminalEngine.ScrollCallback onScroll;
@@ -58,6 +63,7 @@ public sealed partial class TerminalView : Grid
     int wheelRemainder;
     bool swallowCharacter, isShown, updatingScrollBar, isDisposed;
     PixelRect lastPlace;
+    int lastVisibleWidth;
 
     internal TerminalView(TerminalProfile profile, TerminalOutputWatcher watcher)
     {
@@ -68,15 +74,27 @@ public sealed partial class TerminalView : Grid
         // So it gets the pointer
         Background = new SolidColorBrush(Colors.Transparent);
         var padding = profile.Padding;
-        place.Margin = new(padding.Left, padding.Top, Math.Max(padding.Right, ScrollBarWidth), padding.Bottom);
+        place.Margin = padding;
         // Only around the terminal, because it would be visible through it
-        edge.BorderThickness = place.Margin;
+        edge.BorderThickness = padding;
         edge.BorderBrush = edgeBrush = new(profile.Colors.Background);
         opacity = profile.Opacity ?? (int)Setting.Value;
         Setting.PropertyChanged += OnSettingChanged;
         Children.Add(edge);
         Children.Add(place);
-        Children.Add(scrollBar);
+        scrollBarOverlap = Math.Max(0, ScrollBarWidth - padding.Right);
+        scrollBarArea.Children.Add(new Border { Width = scrollBarOverlap, Margin = new(0, 0, padding.Right, 0), HorizontalAlignment = HorizontalAlignment.Right, Background = edgeBrush });
+        scrollBarArea.Children.Add(scrollBar);
+        scrollBarArea.HorizontalAlignment = HorizontalAlignment.Right;
+        scrollBarArea.PointerEntered += (_, _) => isPointerOverScrollBar = true;
+        scrollBarArea.PointerExited += (_, _) => isPointerOverScrollBar = false;
+        scrollBarTimer = DispatcherQueue.CreateTimer();
+        scrollBarTimer.Interval = ScrollBarDuration;
+        scrollBarTimer.Tick += (_, _) =>
+        {
+            if (!isPointerOverScrollBar) HideScrollBar();
+        };
+        Children.Add(scrollBarArea);
         scrollBar.ValueChanged += (_, e) =>
         {
             if (!updatingScrollBar) ScrollTo((int)Math.Round(e.NewValue));
@@ -210,13 +228,18 @@ public sealed partial class TerminalView : Grid
                 return;
             }
         var position = place.TransformToVisual(null).TransformPoint(default);
-        PixelRect next = new((int)Math.Round(position.X * scale), (int)Math.Round(position.Y * scale), (int)(place.ActualWidth * scale), (int)(place.ActualHeight * scale));
-        if (next == lastPlace) return;
+        var offset = HostContent.GetOffset(XamlRoot);
+        var (left, top) = ((int)Math.Round(position.X * scale), (int)Math.Round(position.Y * scale));
+        PixelRect next = new(left + offset.X, top + offset.Y,
+            (int)Math.Round((position.X + place.ActualWidth) * scale) - left, (int)Math.Round((position.Y + place.ActualHeight) * scale) - top);
+        // The terminal keeps its size and is cut off, because a new size would wrap its lines again
+        var visibleWidth = next.Width - (scrollBarArea.Visibility is Visibility.Visible ? (int)Math.Round(scrollBarOverlap * scale) : 0);
+        if (next == lastPlace && visibleWidth == lastVisibleWidth) return;
         var resized = (next.Width, next.Height) != (lastPlace.Width, lastPlace.Height);
-        lastPlace = next;
+        (lastPlace, lastVisibleWidth) = (next, visibleWidth);
         const uint SWP_NOACTIVATE = 0x0010, SWP_NOOWNERZORDER = 0x0200;
         // On top of the content of our window, which fills all of it
-        _ = SetWindowPos(frame, 0, next.X, next.Y, next.Width, next.Height, SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        _ = SetWindowPos(frame, 0, next.X, next.Y, visibleWidth, next.Height, SWP_NOACTIVATE | SWP_NOOWNERZORDER);
         if (!resized) return;
         if (TerminalEngine.TerminalTriggerResize(terminal, next.Width, next.Height, out var cells) < 0) return;
         CellsChanged?.Invoke(cells.Columns, cells.Rows);
@@ -248,8 +271,25 @@ public sealed partial class TerminalView : Grid
         scrollBar.ViewportSize = viewHeight;
         scrollBar.LargeChange = Math.Max(1, viewHeight - 1);
         scrollBar.Value = viewTop;
-        scrollBar.Visibility = bufferSize > viewHeight ? Visibility.Visible : Visibility.Collapsed;
         updatingScrollBar = false;
+        if (!CanScroll) HideScrollBar();
+    }
+    bool CanScroll => bufferSize > viewHeight;
+    void ShowScrollBar()
+    {
+        if (!CanScroll) return;
+        scrollBarArea.Visibility = Visibility.Visible;
+        // From the start again if it was running
+        scrollBarTimer.Stop();
+        scrollBarTimer.Start();
+        UpdatePlace();
+    }
+    void HideScrollBar()
+    {
+        scrollBarTimer.Stop();
+        isPointerOverScrollBar = false;
+        scrollBarArea.Visibility = Visibility.Collapsed;
+        UpdatePlace();
     }
     void ScrollTo(int top)
     {
@@ -258,6 +298,7 @@ public sealed partial class TerminalView : Grid
         viewTop = Math.Clamp(top, 0, Math.Max(0, bufferSize - viewHeight));
         TerminalEngine.TerminalUserScroll(terminal, viewTop);
         UpdateScrollBar();
+        ShowScrollBar();
     }
 
     /// <summary>The user wants to see what is typed.</summary>
@@ -269,7 +310,7 @@ public sealed partial class TerminalView : Grid
     nint OnMessage(nint hwnd, uint message, nint wParam, nint lParam, nuint id, nint data)
     {
         const uint WM_SETFOCUS = 0x0007, WM_KILLFOCUS = 0x0008, WM_KEYDOWN = 0x0100, WM_KEYUP = 0x0101, WM_CHAR = 0x0102,
-            WM_SYSKEYDOWN = 0x0104, WM_SYSKEYUP = 0x0105, WM_LBUTTONDOWN = 0x0201, WM_RBUTTONDOWN = 0x0204, WM_MOUSEWHEEL = 0x020A;
+            WM_SYSKEYDOWN = 0x0104, WM_SYSKEYUP = 0x0105, WM_MOUSEMOVE = 0x0200, WM_LBUTTONDOWN = 0x0201, WM_RBUTTONDOWN = 0x0204, WM_MOUSEWHEEL = 0x020A;
         if (terminal == 0) return DefSubclassProc(hwnd, message, wParam, lParam);
         var scanCode = (ushort)((lParam >> 16) & 0xFF);
         var flags = (ushort)((lParam >> 16) & 0xFF00);
@@ -283,6 +324,11 @@ public sealed partial class TerminalView : Grid
                 break;
             case WM_LBUTTONDOWN:
                 _ = SetFocus(window);
+                break;
+            case WM_MOUSEMOVE:
+                const int MK_LBUTTON = 1;
+                // Not while text is being selected up to the end of the line
+                if ((short)lParam >= lastPlace.Width - ScrollBarWidth * scale && (wParam & MK_LBUTTON) == 0) ShowScrollBar();
                 break;
             case WM_KEYDOWN or WM_SYSKEYDOWN:
                 swallowCharacter = HandleShortcut((VirtualKey)wParam);
@@ -467,6 +513,7 @@ public sealed partial class TerminalView : Grid
         if (isDisposed) return;
         isDisposed = true;
         Setting.PropertyChanged -= OnSettingChanged;
+        scrollBarTimer.Stop();
         lock (sync)
         {
             if (terminal != 0)

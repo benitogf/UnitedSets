@@ -31,21 +31,8 @@ public partial class RegisteredWindowController
         {
             var window = self.Window;
             if (!TryGetRequestedRect(out var requestedRect)) return;
-            if (self.Properties.ActivateCrop)
-            {
-                var cropRegion = self.Properties.CropRegion;
-                var currentBounds = window.Bounds;
-                if (self.Properties.ForceInvalidateCrop || currentBounds != requestedRect)
-                {
-                    self.Properties.ForceInvalidateCrop = false;
-                    _ = window.SetRegionAsync(new(
-                        cropRegion.Left,
-                        cropRegion.Top,
-                        currentBounds.Width - cropRegion.Left - cropRegion.Right,
-                        currentBounds.Height - cropRegion.Top - cropRegion.Bottom
-                    ));
-                }
-            }
+            // Before it gets its new size, so its corners never stick out
+            UpdateShape(requestedRect);
             if (LatestRequestedRect == requestedRect && window.Bounds == requestedRect)
             {
                 self.NotifyPlaced();
@@ -85,7 +72,8 @@ public partial class RegisteredWindowController
                 1
             );
         }
-        var rasterizationScale = self.Window.CurrentDisplay.ScaleFactor / 100d;
+        // Not the display of the window, which can be off screen
+        var rasterizationScale = Parent.CurrentDisplay.ScaleFactor / 100d;
         requestedRect = RectToScreen(ContainerRectangle, windowOffset, rasterizationScale);
         if (requestedRect.Width <= 0 || requestedRect.Height <= 0) return false;
         if (self.Properties.ActivateCrop)
@@ -99,14 +87,26 @@ public partial class RegisteredWindowController
                 Height = requestedRect.Height + cropRegion.Top + cropRegion.Bottom
             };
         }
-        if (self.IsConcealed)
+        if (self.IsConcealed || self.IsAway)
             // It already gets its size, so it can draw everything before it is shown
             requestedRect.X = RegisteredWindow.GetOffScreenX();
         return true;
     }
+    WindowShape? shape;
+    void UpdateShape(Rectangle requestedRect)
+    {
+        var next = WindowShape.Create(Parent.Handle, self.Window.Handle, self.InitalStylingState.Region is not null, requestedRect.Size, ContainerRectangle,
+            Parent.CurrentDisplay.ScaleFactor / 100d, self.Properties.ActivateCrop ? self.Properties.CropRegion : default);
+        if (next == shape && !self.Properties.ForceInvalidateCrop) return;
+        self.Properties.ForceInvalidateCrop = false;
+        // Without this, windows that never needed a shape would lose the one they gave themselves
+        if (next is not null || shape is not null)
+            WindowShape.Apply(self.Window.Handle, next);
+        shape = next;
+    }
     volatile bool hiddenForDrag;
     /// <summary>Whether the window is off screen on purpose.</summary>
-    internal bool IsWindowAway => hiddenForDrag || self.IsConcealed;
+    internal bool IsWindowAway => hiddenForDrag || self.IsConcealed || self.IsAway;
     void HostDragStarted(nint host)
     {
         // Windows with owner hosting have no thumbnail that could be shown meanwhile
@@ -138,11 +138,12 @@ public partial class RegisteredWindowController
     }
     static Rectangle RectToScreen(Windows.Foundation.Rect rect, Point WindowPosOffset, double RasterizationScale)
     {
-        return new(
-            (int)(rect.X * RasterizationScale + WindowPosOffset.X),
-            (int)(rect.Y * RasterizationScale + WindowPosOffset.Y),
-            (int)(rect.Width * RasterizationScale),
-            (int)(rect.Height * RasterizationScale)
+        // Rounding the size on its own would leave a gap at the end
+        return Rectangle.FromLTRB(
+            (int)Math.Round(rect.Left * RasterizationScale) + WindowPosOffset.X,
+            (int)Math.Round(rect.Top * RasterizationScale) + WindowPosOffset.Y,
+            (int)Math.Round(rect.Right * RasterizationScale) + WindowPosOffset.X,
+            (int)Math.Round(rect.Bottom * RasterizationScale) + WindowPosOffset.Y
         );
     }
     bool queueSetVisible;

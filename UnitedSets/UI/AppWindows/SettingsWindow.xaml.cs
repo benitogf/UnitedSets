@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.Input;
 using UnitedSets.Configurations;
 using UnitedSets.Mvvm.Services;
+using UnitedSets.Settings;
 
 namespace UnitedSets.UI.AppWindows;
 
@@ -19,7 +20,28 @@ public sealed partial class SettingsWindow : WinUIEx.WindowEx
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         SystemBackdrop = new MicaBackdrop();
+        Navigation.SelectedItem = Navigation.MenuItems[0];
     }
+
+    void Navigation_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        if (args.SelectedItem is not NavigationViewItem { Tag: string tag } item) return;
+        var section = Enum.Parse<SettingSection>(tag);
+        SectionTitle.Text = (string)item.Content;
+        SettingsList.ItemsSource = Settings.AllSettings.Where(x => x.Section == section).ToArray();
+        Apps.Visibility = section is SettingSection.Apps ? Visibility.Visible : Visibility.Collapsed;
+        About.Visibility = section is SettingSection.General ? Visibility.Visible : Visibility.Collapsed;
+        SettingsPanel.ChangeView(null, 0, null, disableAnimation: true);
+    }
+
+    void Navigation_DisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args)
+    {
+        // The button only has something to do when the menu does not fit
+        sender.IsPaneToggleButtonVisible = args.DisplayMode is not NavigationViewDisplayMode.Expanded;
+        // In the narrowest mode it is on top of the content
+        SettingsPanel.Margin = new(0, args.DisplayMode is NavigationViewDisplayMode.Minimal ? 36 : 0, 0, 0);
+    }
+
     private MainWindow mainWindow;
     [RelayCommand]
     public void SaveDefaultSettings() => SaveCurSettingsAsDefault();
