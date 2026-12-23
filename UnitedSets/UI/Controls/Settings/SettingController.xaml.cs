@@ -20,6 +20,7 @@ public partial class SettingController
         {
             OnOffSetting => OnOffSettingTemplate,
             TextSetting => TextSettingTemplate,
+            PercentSetting => PercentSettingTemplate,
             ColorPickerSetting => ColorPickerSettingTemplate,
             CornerRadiusSetting => CornerRadiusSettingTemplate,
             ThicknessSetting => ThicknessSettingTemplate,

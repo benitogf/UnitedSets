@@ -33,7 +33,8 @@ partial class MainWindow
                 else throw new FileNotFoundException($"File not found: {y}");
             }
         });
-        SetupSetting(settings.BackdropMode, x => SystemBackdrop = x.GetSystemBackdrop());
+        SetupBackdrop();
+        SetupSetting(settings.BackdropMode, x => backdrop!.SetMaterial(x));
         SetupSetting(settings.BypassMinimumSize, bypass => {
             MinWidth = bypass ? Constants.BypassMinWidth : Constants.MinWidth;
             MinHeight = bypass ? Constants.BypassMinHeight : Constants.MinHeight;

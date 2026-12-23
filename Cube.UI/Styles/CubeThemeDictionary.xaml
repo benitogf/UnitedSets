@@ -13,6 +13,7 @@
                     <SolidColorBrush x:Key="11Brush" Color="#111111" />
                     <SolidColorBrush x:Key="12Brush" Color="#121212" />
                     <SolidColorBrush x:Key="TabContentBrush" Color="#0C0C0C" />
+                    <SolidColorBrush x:Key="TabHoverBrush" Color="#1AFFFFFF" />
                     <SolidColorBrush x:Key="AddTabBrush" Color="#14FFFFFF" />
                     <SolidColorBrush x:Key="TabSeparatorBrush" Color="#33FFFFFF" />
                     <SolidColorBrush x:Key="1cBrush" Color="#1c1c1c" />
@@ -40,6 +41,7 @@
                     <SolidColorBrush x:Key="11Brush" Color="#eeeeee" />
                     <SolidColorBrush x:Key="12Brush" Color="#ededed" />
                     <SolidColorBrush x:Key="TabContentBrush" Color="#F3F3F3" />
+                    <SolidColorBrush x:Key="TabHoverBrush" Color="#14000000" />
                     <SolidColorBrush x:Key="AddTabBrush" Color="#80FFFFFF" />
                     <SolidColorBrush x:Key="TabSeparatorBrush" Color="#33000000" />
                     <SolidColorBrush x:Key="1cBrush" Color="#e3e3e3" />
@@ -64,6 +66,7 @@
             <SolidColorBrush x:Key="11Brush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="12Brush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="TabContentBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="TabHoverBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="AddTabBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
             <SolidColorBrush x:Key="TabSeparatorBrush" Color="{ThemeResource SystemColorButtonTextColor}" />
             <SolidColorBrush x:Key="1cBrush" Color="{ThemeResource SystemColorWindowColor}" />

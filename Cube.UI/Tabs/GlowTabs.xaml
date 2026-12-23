@@ -269,7 +269,7 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition x:Name="LeftColumn" Width="0" />
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition x:Name="RightColumn" Width="0" />
+                            <ColumnDefinition x:Name="RightColumn" Width="4" />
                         </Grid.ColumnDefinitions>
 
                         <Grid.RenderTransform>
@@ -277,15 +277,16 @@
                         </Grid.RenderTransform>
                         <Border
                                             x:Name="TabSeparator"
-                                            Grid.Column="1"
+                                            Grid.Column="2"
                                             Width="1"
                                             Margin="0,8,0,8"
-                                            HorizontalAlignment="Right"
+                                            HorizontalAlignment="Center"
                                             Background="{ThemeResource TabSeparatorBrush}" />
 
                         <!-- The shape is always the same. Only how much of its color shows depends on the state. -->
                         <!-- BorderBrush is the color of the content, Background the one that was chosen for the tab. -->
                         <Border x:Name="ContentLayer" Grid.Column="1" CornerRadius="8,8,0,0" Opacity="0" Background="{TemplateBinding BorderBrush}" />
+                        <Border x:Name="HoverLayer" Grid.Column="1" CornerRadius="8,8,0,0" Opacity="0" Background="{ThemeResource TabHoverBrush}" />
                         <Border x:Name="TintLayer" Grid.Column="1" CornerRadius="8,8,0,0" Opacity="0.3" Background="{TemplateBinding Background}" />
 
                         <Grid
@@ -350,20 +351,23 @@
                                 <VisualState x:Name="Normal">
                                     <Storyboard>
                                         <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
                                         <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="0.3" Duration="0"/>
                                         <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
                                     </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="PointerOver">
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="0.6" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
                                         <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="0.6" Duration="0"/>
                                         <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
                                     </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="0.8" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="0.6" Duration="0"/>
                                         <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="0.8" Duration="0"/>
                                         <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
                                     </Storyboard>
@@ -371,6 +375,7 @@
                                 <VisualState x:Name="Selected">
                                     <Storyboard>
                                         <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
                                         <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
                                         <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
                                     </Storyboard>
@@ -378,6 +383,7 @@
                                 <VisualState x:Name="PointerOverSelected">
                                     <Storyboard>
                                         <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
                                         <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
                                         <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
                                     </Storyboard>
@@ -385,6 +391,7 @@
                                 <VisualState x:Name="PressedSelected">
                                     <Storyboard>
                                         <DoubleAnimation Storyboard.TargetName="ContentLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
                                         <DoubleAnimation Storyboard.TargetName="TintLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
                                         <DoubleAnimation Storyboard.TargetName="TabSeparator" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
                                     </Storyboard>

@@ -22,7 +22,7 @@ public sealed partial class TerminalView : Grid
     static readonly TimeSpan ScrollBarDuration = TimeSpan.FromSeconds(1.2);
     const int MinFontSize = 6, MaxFontSize = 48;
     const int LinesPerNotch = 3;
-    const int MinOpacity = 30;
+    const int MinOpacity = UnitedSetsAppSettings.MinTerminalOpacity;
 
     /// <summary>The user typed or pasted something, or the terminal answered the program.</summary>
     internal event Action<string>? Input;
@@ -34,7 +34,12 @@ public sealed partial class TerminalView : Grid
     readonly TerminalOutputWatcher watcher;
     readonly Border place = new(), edge = new();
     readonly SolidColorBrush edgeBrush;
-    static Settings.SelectSetting<TerminalOpacity> Setting => UnitedSetsApp.Current.Settings.TerminalOpacity;
+    Color background;
+    static UnitedSetsAppSettings Settings => UnitedSetsApp.Current.Settings;
+    static Settings.Setting[] UsedSettings => [Settings.TerminalBackground, Settings.TransparentTerminalOpacity, Settings.AcrylicTerminalOpacity];
+    /// <summary>Whether what is behind the terminal should be blurred.</summary>
+    internal static bool UsesAcrylic => Settings.TerminalBackground.Value is TerminalBackground.Acrylic;
+    static int UsualOpacity => (UsesAcrylic ? Settings.AcrylicTerminalOpacity : Settings.TransparentTerminalOpacity).Value;
     int opacity;
     readonly ScrollBar scrollBar = new()
     {
@@ -77,9 +82,13 @@ public sealed partial class TerminalView : Grid
         place.Margin = padding;
         // Only around the terminal, because it would be visible through it
         edge.BorderThickness = padding;
-        edge.BorderBrush = edgeBrush = new(profile.Colors.Background);
-        opacity = profile.Opacity ?? (int)Setting.Value;
-        Setting.PropertyChanged += OnSettingChanged;
+        background = profile.Colors.Background;
+        edge.BorderBrush = edgeBrush = new(background);
+        opacity = UsualOpacity;
+        foreach (var setting in UsedSettings)
+            setting.PropertyChanged += OnSettingChanged;
+        // The space around the terminal belongs to it too
+        watcher.BackgroundChanged += color => DispatcherQueue.TryEnqueue(() => edgeBrush.Color = background = color ?? profile.Colors.Background);
         Children.Add(edge);
         Children.Add(place);
         scrollBarOverlap = Math.Max(0, ScrollBarWidth - padding.Right);
@@ -101,6 +110,10 @@ public sealed partial class TerminalView : Grid
         };
         place.LayoutUpdated += (_, _) => UpdatePlace();
         PointerPressed += (_, _) => FocusTerminal();
+        PointerMoved += (_, e) =>
+        {
+            if (e.GetCurrentPoint(this).Position.X >= ActualWidth - ScrollBarWidth) ShowScrollBar();
+        };
         Loaded += (_, _) =>
         {
             XamlRoot.Changed -= OnXamlRootChanged;
@@ -162,7 +175,7 @@ public sealed partial class TerminalView : Grid
 
     void OnSettingChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (profile.Opacity is null) SetOpacity((int)Setting.Value);
+        SetOpacity(UsualOpacity);
     }
     void SetOpacity(int percent)
     {
@@ -202,7 +215,7 @@ public sealed partial class TerminalView : Grid
         var colors = profile.Colors;
         var theme = new TerminalEngine.Theme
         {
-            Background = ToNative(colors.Background),
+            Background = ToNative(background),
             Foreground = ToNative(Brighten(colors.Foreground)),
             SelectionBackground = ToNative(colors.SelectionBackground),
             CursorStyle = profile.CursorShape switch { "underscore" or "doubleUnderscore" => 3, "filledBox" or "emptyBox" or "vintage" => 1, _ => 5 }
@@ -512,7 +525,8 @@ public sealed partial class TerminalView : Grid
     {
         if (isDisposed) return;
         isDisposed = true;
-        Setting.PropertyChanged -= OnSettingChanged;
+        foreach (var setting in UsedSettings)
+            setting.PropertyChanged -= OnSettingChanged;
         scrollBarTimer.Stop();
         lock (sync)
         {

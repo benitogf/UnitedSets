@@ -21,11 +21,8 @@ sealed record TerminalProfile
     public string CloseOnExit { get; init; } = "automatic";
     public string FontFace { get; init; } = "Cascadia Mono";
     public int FontSize { get; init; } = 12;
-    /// <summary>Stays in the background color of the profile, also when a program chooses another one for the terminal.</summary>
-    public Thickness Padding { get; init; }
+    public Thickness Padding { get; init; } = new(8);
     public string CursorShape { get; init; } = "bar";
-    /// <summary>In percent. Null to use the one from our own settings.</summary>
-    public int? Opacity { get; init; }
     public required TerminalColors Colors { get; init; }
 }
 

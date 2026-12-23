@@ -105,14 +105,36 @@ public partial class UnitedSetsAppSettings
                 Icon = SymbolEx.Color,
                 UserInterfaceVisibility = Visibility.Visible
             },
-            TerminalOpacity = new(
-                () => Configuration.Design!.TerminalOpacity ?? Services.TerminalOpacity.Percent80, x => Configuration.Design!.TerminalOpacity = x,
-                Enums.GetValues<TerminalOpacity>()
+            TerminalBackground = new(
+                () => Configuration.Design!.TerminalBackground ?? Services.TerminalBackground.Transparent, x => Configuration.Design!.TerminalBackground = x,
+                Enums.GetValues<TerminalBackground>()
             )
             {
-                Title = "Terminal opacity",
+                Title = "Background",
                 Section = SettingSection.Terminals,
-                Description = "How much the background of terminals covers. Text gets darker below 80%. A value from Windows Terminal goes first. Ctrl+Shift+mouse wheel changes only the current tab",
+                Description = "Transparent shows what is behind the window as it is. Acrylic blurs it, like the row of tabs",
+                Icon = SymbolEx.Color,
+                UserInterfaceVisibility = Visibility.Visible
+            },
+            TransparentTerminalOpacity = new(
+                () => Configuration.Design!.TransparentTerminalOpacity ?? DefaultTerminalOpacity, x => Configuration.Design!.TransparentTerminalOpacity = x
+            )
+            {
+                Title = "Opacity when transparent",
+                Section = SettingSection.Terminals,
+                Description = "Text gets darker too, mostly below 80%. Ctrl+Shift+mouse wheel changes only the current tab",
+                Minimum = MinTerminalOpacity,
+                Icon = SymbolEx.Color,
+                UserInterfaceVisibility = Visibility.Visible
+            },
+            AcrylicTerminalOpacity = new(
+                () => Configuration.Design!.AcrylicTerminalOpacity ?? DefaultTerminalOpacity, x => Configuration.Design!.AcrylicTerminalOpacity = x
+            )
+            {
+                Title = "Opacity when acrylic",
+                Section = SettingSection.Terminals,
+                Description = "The same for the blurred background",
+                Minimum = MinTerminalOpacity,
                 Icon = SymbolEx.Color,
                 UserInterfaceVisibility = Visibility.Visible
             },
@@ -280,7 +302,10 @@ public partial class UnitedSetsAppSettings
     public SelectSetting<ElementTheme> Theme { get; }
 
     public SelectSetting<USBackdrop> BackdropMode { get; }
-    public SelectSetting<TerminalOpacity> TerminalOpacity { get; }
+    public const int MinTerminalOpacity = 30, DefaultTerminalOpacity = 80;
+    public SelectSetting<TerminalBackground> TerminalBackground { get; }
+    public PercentSetting TransparentTerminalOpacity { get; }
+    public PercentSetting AcrylicTerminalOpacity { get; }
     public ColorPickerSetting Background { get; }
 
     SettingsWindow? s_window;
@@ -316,24 +341,10 @@ public enum USBackdrop
     Tabbed,
     Transparent
 }
-public enum TerminalOpacity
+public enum TerminalBackground
 {
-    [Display(Name = "100%")]
-    Percent100 = 100,
-    [Display(Name = "95%")]
-    Percent95 = 95,
-    [Display(Name = "90%")]
-    Percent90 = 90,
-    [Display(Name = "85%")]
-    Percent85 = 85,
-    [Display(Name = "80%")]
-    Percent80 = 80,
-    [Display(Name = "70%")]
-    Percent70 = 70,
-    [Display(Name = "60%")]
-    Percent60 = 60,
-    [Display(Name = "50%")]
-    Percent50 = 50
+    Transparent,
+    Acrylic
 }
 public enum CloseTabBehaviors
 {
@@ -359,16 +370,23 @@ public enum UnitedSetsLayouts
 }
 static class BackdropHelper
 {
-    public static Microsoft.UI.Xaml.Media.SystemBackdrop GetSystemBackdrop(this USBackdrop backdrop)
-        => backdrop switch
+    /// <returns>Null when there should be nothing behind the content.</returns>
+    public static ISystemBackdropControllerWithTargets? CreateController(this USBackdrop backdrop)
+    {
+        switch (backdrop)
         {
-            USBackdrop.Acrylic => new InfiniteSystemBackdrop<DesktopAcrylicController>(MakeTranslucent),
-            USBackdrop.Mica => new InfiniteSystemBackdrop<MicaController>(),
-            USBackdrop.Tabbed => new InfiniteSystemBackdrop<MicaController>(x => x.Kind = MicaKind.BaseAlt),
-            USBackdrop.Transparent => new WinUIEx.TransparentTintBackdrop(),
-            _ => throw new ArgumentOutOfRangeException(nameof(backdrop))
-        };
-
+            case USBackdrop.Acrylic:
+                var acrylic = new DesktopAcrylicController();
+                MakeTranslucent(acrylic);
+                return acrylic;
+            case USBackdrop.Mica:
+                return new MicaController();
+            case USBackdrop.Tabbed:
+                return new MicaController { Kind = MicaKind.BaseAlt };
+            default:
+                return null;
+        }
+    }
     static void MakeTranslucent(DesktopAcrylicController controller)
     {
         controller.Kind = DesktopAcrylicKind.Thin;

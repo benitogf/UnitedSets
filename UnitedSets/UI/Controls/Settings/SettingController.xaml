@@ -23,6 +23,19 @@
                 HorizontalAlignment="Right"
             />
         </DataTemplate>
+        <DataTemplate x:Name="PercentSettingTemplate" x:DataType="settings:PercentSetting">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock Text="{x:Bind Format(Value), Mode=OneWay}" MinWidth="36" TextAlignment="Right" VerticalAlignment="Center"/>
+                <Slider
+                    Width="200"
+                    Minimum="{x:Bind Minimum}"
+                    Maximum="100"
+                    StepFrequency="1"
+                    IsThumbToolTipEnabled="False"
+                    Value="{x:Bind ToSlider(Value), Mode=TwoWay, BindBack=FromSlider}"
+                />
+            </StackPanel>
+        </DataTemplate>
         <DataTemplate x:Name="SelectSettingTemplate" x:DataType="settings:ISelectSetting">
             <ComboBox
                 ItemsSource="{Binding ValidOptionsAsString}"

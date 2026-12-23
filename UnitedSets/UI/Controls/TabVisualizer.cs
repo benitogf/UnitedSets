@@ -340,6 +340,7 @@ public partial class TabVisualizer : TemplateControl<Grid>
         if (rootElement is null) return;
 
         HideAppsBehind();
+        UnitedSetsApp.Current.MainWindow.UpdateBackdrop();
         if (newValue is null)
         {
             ClearThumbnail();

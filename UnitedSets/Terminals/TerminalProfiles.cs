@@ -160,7 +160,6 @@ static class TerminalProfiles
                 FontSize = (int)Math.Clamp(Math.Round(GetValue(font, GetNumber, "size") ?? GetValue(layers, GetNumber, "fontSize") ?? 12), 4, 72),
                 Padding = ReadPadding(Get(layers, GetString, "padding")),
                 CursorShape = Get(layers, GetString, "cursorShape") ?? "bar",
-                Opacity = GetValue(layers, GetNumber, "opacity") is { } opacity ? (int)opacity : null,
                 Colors = TerminalColors.Create(x => Get(layers, GetString, x) ?? GetString(scheme, x))
             };
         }
@@ -227,15 +226,13 @@ static class TerminalProfiles
 
     static Thickness ReadPadding(string? text)
     {
-        // Windows Terminal has some by default. Here nothing should be around the terminal unless it is asked for.
-        if (text is null) return default;
-        var values = text.Split(',').Select(x => double.TryParse(x, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : 0).ToArray();
+        var values = (text ?? "8").Split(',').Select(x => double.TryParse(x, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : 0).ToArray();
         return values.Length switch
         {
             1 => new(values[0]),
             2 => new(values[0], values[1], values[0], values[1]),
             4 => new(values[0], values[1], values[2], values[3]),
-            _ => default
+            _ => new(8)
         };
     }
 

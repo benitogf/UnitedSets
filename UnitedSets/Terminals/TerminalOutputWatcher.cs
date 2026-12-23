@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace UnitedSets.Terminals;
@@ -12,6 +13,8 @@ sealed class TerminalOutputWatcher
 
     /// <summary>The program changed the title of its window.</summary>
     public event Action<string>? TitleChanged;
+    /// <summary>The program chose another background color, or null to go back to the usual one.</summary>
+    public event Action<Color?>? BackgroundChanged;
     /// <summary>Whether the program wants to know that text was pasted instead of typed.</summary>
     public bool WantsPasteMarkers { get; private set; }
     public bool UsesMouse => mouseModes.Count > 0;
@@ -38,6 +41,8 @@ sealed class TerminalOutputWatcher
                     break;
                 case State.Escape:
                     sequence.Clear();
+                    // Resets everything
+                    if (c == 'c') BackgroundChanged?.Invoke(null);
                     state = c switch { '[' => State.Csi, ']' => State.Osc, Escape => State.Escape, _ => State.Text };
                     break;
                 case State.Csi:
@@ -100,5 +105,37 @@ sealed class TerminalOutputWatcher
         var text = sequence.ToString();
         if (text.StartsWith("0;", StringComparison.Ordinal) || text.StartsWith("2;", StringComparison.Ordinal))
             TitleChanged?.Invoke(text[2..].Trim());
+        else if (text is "111" or "111;")
+            BackgroundChanged?.Invoke(null);
+        else if (text.StartsWith("10;", StringComparison.Ordinal) || text.StartsWith("11;", StringComparison.Ordinal))
+        {
+            // The first number is for the first color, and the colors after it are for the next numbers
+            var colors = text.Split(';');
+            var index = text[1] == '0' ? 2 : 1;
+            if (index < colors.Length && ReadColor(colors[index]) is { } color)
+                BackgroundChanged?.Invoke(color);
+        }
+    }
+
+    /// <returns>Null if it is not a color, for example because the program only asks for the current one.</returns>
+    static Color? ReadColor(string text)
+    {
+        string[] parts;
+        if (text.StartsWith("rgb:", StringComparison.OrdinalIgnoreCase))
+            parts = text[4..].Split('/');
+        else if (text.StartsWith('#') && text.Length is 4 or 7 or 10 or 13)
+        {
+            var length = (text.Length - 1) / 3;
+            parts = [text.Substring(1, length), text.Substring(1 + length, length), text.Substring(1 + 2 * length, length)];
+        }
+        else return null;
+        if (parts.Length != 3) return null;
+        Span<byte> values = stackalloc byte[3];
+        for (var i = 0; i < 3; i++)
+        {
+            if (parts[i].Length is < 1 or > 4 || !int.TryParse(parts[i], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var value)) return null;
+            values[i] = (byte)Math.Round(value * 255d / ((1 << 4 * parts[i].Length) - 1));
+        }
+        return Color.FromArgb(255, values[0], values[1], values[2]);
     }
 }
